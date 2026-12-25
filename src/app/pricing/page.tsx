@@ -1,6 +1,10 @@
 import { seo, contact } from '../site'
+import { breadcrumb } from '../geo'
+import { JsonLd, ScrollTable } from '../guide'
+const title = 'Start with a free review'
+const path = '/pricing/'
 export const metadata = seo(
-  '/pricing/',
+  path,
   'Pricing | W9Ready',
   'Compare free local W-9 checks with planned Single Business and Accountant Multi-Client season passes.',
 )
@@ -8,7 +12,8 @@ export default function Page() {
   return (
     <article>
       <span className="privacy">Pricing</span>
-      <h1>Start with a free review</h1>
+      <h1>{title}</h1>
+      <JsonLd data={breadcrumb(path, title)} />
       <p className="lead">
         Check every vendor and copy individual emails for free. The sample fits
         within the free export limit.
@@ -25,7 +30,7 @@ export default function Page() {
         </section>
       </div>
       <h2>Compare plans</h2>
-      <table>
+      <ScrollTable>
         <thead>
           <tr>
             <th>Feature</th>
@@ -66,7 +71,7 @@ export default function Page() {
             <td>Planned</td>
           </tr>
         </tbody>
-      </table>
+      </ScrollTable>
       <h2>Season pass early access</h2>
       <p>
         Stripe Live checkout is being configured. Paid features are planned for

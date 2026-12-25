@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import { disallowed, origin, routes, validatePage } from './validate-page.mjs'
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -13,25 +15,35 @@ for (const relative of readdirSync('out', { recursive: true })) {
       .replaceAll('\u2014', '\\u2014')
     writeFileSync(path, content)
   }
-  if (/[\u2013\u2014]|\.pages\.dev/.test(content))
-    throw Error('Disallowed text in ' + path)
+  if (disallowed.test(content)) throw Error('Disallowed text in ' + path)
 }
 const urls = [
   ...readFileSync('out/sitemap.xml', 'utf8').matchAll(/<loc>(.*?)<\/loc>/g),
 ]
-if (urls.length !== 6) throw Error('Expected six sitemap entries')
-for (const [, url] of urls) {
-  const html = readFileSync(
-    join('out', new URL(url).pathname, 'index.html'),
-    'utf8',
-  )
-  for (const tag of [
-    'rel="canonical" href="' + url + '"',
-    'property="og:url" content="' + url + '"',
-    'name="twitter:url" content="' + url + '"',
-    'name="twitter:card"',
-    '<footer>',
+assert.deepEqual(
+  urls.map((match) => match[1]).sort(),
+  routes.map((path) => origin + path).sort(),
+)
+const index = readFileSync('out/llms.txt', 'utf8')
+for (const path of routes) {
+  const url = origin + path
+  assert(index.includes('(' + url + ')'), url)
+  const html = readFileSync(join('out', path, 'index.html'), 'utf8')
+  const page = validatePage(html, path)
+  for (const [selector, content] of [
+    ['link[rel="canonical"]', url],
+    ['meta[property="og:url"]', url],
+    ['meta[name="twitter:url"]', url],
+    ['meta[name="twitter:card"]', 'summary_large_image'],
+    ['meta[property="og:image"]', origin + '/og-w9ready.png'],
+    ['meta[name="twitter:image"]', origin + '/og-w9ready.png'],
   ]) {
-    if (!html.includes(tag)) throw Error('Missing ' + tag + ' for ' + url)
+    assert.equal(
+      page
+        .querySelector(selector)
+        ?.getAttribute(selector.startsWith('link') ? 'href' : 'content'),
+      content,
+      url + ' ' + selector,
+    )
   }
 }

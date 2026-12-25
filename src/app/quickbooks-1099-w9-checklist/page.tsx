@@ -1,12 +1,13 @@
 import { seo, guides } from '../site'
-import { Guide, Mapping } from '../guide'
+import { Questions, Guide, Mapping } from '../guide'
 const title = 'QuickBooks 1099 and W-9 checklist'
 const lead =
   'Reconcile your vendor list with actual payments from QuickBooks Online or Desktop before requesting missing forms.'
-export const metadata = seo(guides[0][1], title + ' | W9Ready', lead)
+const path = guides[0][1]
+export const metadata = seo(path, title + ' | W9Ready', lead)
 export default function Page() {
   return (
-    <Guide title={title} lead={lead}>
+    <Guide path={path} title={title} lead={lead}>
       <h2>Export two reports from QuickBooks Online</h2>
       <ol>
         <li>
@@ -64,6 +65,14 @@ export default function Page() {
         <a href="https://www.irs.gov/instructions/i1099mec">IRS instructions</a>{' '}
         for exceptions before filing.
       </p>
+      <Questions
+        items={[
+          [
+            'Does Track payments for 1099 confirm a signed W-9?',
+            'No. Compare the vendor profile with your signed form log before marking W-9 On File.',
+          ],
+        ]}
+      />
     </Guide>
   )
 }

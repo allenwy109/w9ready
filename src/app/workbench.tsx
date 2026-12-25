@@ -45,7 +45,6 @@ import {
 } from '../lib/export'
 import { directoryCsv, paymentsCsv } from '../lib/sampleData'
 import { Email } from './copy'
-import { contact } from './site'
 
 type Source = Sheet & { file: string; mapping: Mapping; sample?: boolean }
 const icons = [
@@ -559,9 +558,7 @@ export default function Workbench() {
           </small>
           {status.omitted > 0 && (
             <p>
-              Pro licensing: $19 Single Business / $39 Accountant Multi-Client.
-              Stripe Live checkout is being configured. Request early access at{' '}
-              <a href={'mailto:' + contact}>{contact}</a>.
+              <a href="/pricing/">Compare export limits and planned season passes</a>.
             </p>
           )}
         </div>

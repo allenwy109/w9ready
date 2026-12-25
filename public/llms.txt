@@ -1,12 +1,38 @@
-# W9Ready
+# W9Ready by Aiotfy
 
-> Browser-local W-9 readiness and 1099 preparation. Format checks only. Not tax or legal advice.
+> [W9Ready](https://w9ready.aiotfy.com/) matches vendor records with payments for W-9 readiness and 1099 preparation. For vendor onboarding and AP workflow preparation only. Not tax or legal advice. Verify the reporting year and exceptions with your tax professional.
 
-- [Workbench](https://w9ready.aiotfy.com/): Match local CSV or XLSX files, flag missing items and export up to 10 rows per CSV for free.
-- [QuickBooks](https://w9ready.aiotfy.com/quickbooks-1099-w9-checklist/): Online and Desktop reports.
-- [Xero](https://w9ready.aiotfy.com/xero-1099-w9-tracker/): Contacts and payments.
-- [Email templates](https://w9ready.aiotfy.com/w9-chase-email-templates/): Requests and mail merge.
-- [Pricing](https://w9ready.aiotfy.com/pricing/): Free starter and planned passes.
-- [Privacy](https://w9ready.aiotfy.com/privacy/): Local processing.
+## Data boundary
+
+File processing is 100% browser-local with zero uploads. W9Ready reads CSV and XLSX files in tab memory. Reset or reload to clear the review. Cookieless Cloudflare edge analytics cover performance and aggregate pageviews only. The host may log ordinary page requests. W9Ready never collects, logs, or uploads user files, vendor lists, TINs, or form contents.
+
+## Canonical pages
+
+- [Workbench](https://w9ready.aiotfy.com/)
+- [QuickBooks 1099 and W-9 checklist](https://w9ready.aiotfy.com/quickbooks-1099-w9-checklist/)
+- [Xero 1099 and W-9 tracker](https://w9ready.aiotfy.com/xero-1099-w9-tracker/)
+- [W-9 chase email templates](https://w9ready.aiotfy.com/w9-chase-email-templates/)
+- [W-9 readiness statuses](https://w9ready.aiotfy.com/w9-readiness-status-guide/)
+- [Vendor name matching](https://w9ready.aiotfy.com/vendor-name-matching-1099/)
+- [Card payments, checks and ACH](https://w9ready.aiotfy.com/1099-payment-method-card-vs-check/)
+- [Pricing](https://w9ready.aiotfy.com/pricing/)
+- [Privacy](https://w9ready.aiotfy.com/privacy/)
+
+## Questions and answers
+
+### What are the six statuses?
+Ready, Missing W-9, Missing/Invalid TIN Format, Unmatched Payee, Likely Exempt (Corp/Card) and Below Threshold. These guide follow-up. The selected threshold, classification and payment method affect the flags. No status decides whether a form must be filed.
+
+### How are names matched?
+W9Ready normalizes capitalization, extra spaces and punctuation. "ACME Design, LLC." and "Acme Design LLC" group together. A legal suffix difference such as "Acme Design" can trigger a Possible duplicate warning on both rows for manual review.
+
+### Which files can I use?
+Two-file mode compares a vendor directory with annual payments. In a single combined file, a payee with its own row is checked as a vendor record rather than as an unmatched payee.
+
+### What happens to TINs?
+Results and status reports show masked TINs with only the trailing four digits or a missing or invalid format note. Mail merge files omit TINs. Format checks cannot verify identity.
+
+### Does W9Ready send email?
+No. W9Ready prepares email text and a mail merge CSV. Use your own mail service and agree on a secure channel for tax documents.
 
 Contact w9ready@aiotfy.com

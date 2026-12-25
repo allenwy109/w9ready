@@ -1,6 +1,10 @@
 import { seo, contact } from '../site'
+import { breadcrumb } from '../geo'
+import { JsonLd } from '../guide'
+const title = 'Your files stay in your browser'
+const path = '/privacy/'
 export const metadata = seo(
-  '/privacy/',
+  path,
   'Privacy | W9Ready',
   'Learn how W9Ready reads files locally, masks tax IDs and keeps vendor records in browser memory.',
 )
@@ -8,7 +12,8 @@ export default function Page() {
   return (
     <article>
       <span className="privacy">Privacy</span>
-      <h1>Your files stay in your browser</h1>
+      <h1>{title}</h1>
+      <JsonLd data={breadcrumb(path, title)} />
       <p className="lead">
         W9Ready runs as a static site. Your browser reads the spreadsheet and
         performs every check on your device. No server receives your uploaded
@@ -24,8 +29,8 @@ export default function Page() {
       <h2>Site analytics</h2>
       <p>
         W9Ready uses only cookieless Cloudflare edge performance and aggregate
-        pageview analytics. The host serves site files and may log ordinary
-        page requests.
+        pageview analytics. The host serves site files and may log ordinary page
+        requests.
       </p>
       <h2>What appears in results</h2>
       <p>
@@ -44,6 +49,9 @@ export default function Page() {
       <p>
         Privacy questions? Contact <a href={'mailto:' + contact}>{contact}</a>{' '}
         without attaching tax documents or tax IDs.
+      </p>
+      <p>
+        <small>Not tax or legal advice.</small>
       </p>
     </article>
   )

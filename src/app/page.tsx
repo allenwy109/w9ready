@@ -1,4 +1,6 @@
 import { seo } from './site'
+import { homeFAQs, homeWorkflow, software } from './geo'
+import { JsonLd, Steps, Questions, RelatedGuides } from './guide'
 import Workbench from './workbench'
 import { LockKeyhole } from 'lucide-react'
 export const metadata = seo(
@@ -24,6 +26,18 @@ export default function Home() {
         <img src="/paperwork.svg" width="345" height="190" alt="" />
       </div>
       <Workbench />
+      <article className="home-guide">
+        <JsonLd data={software} />
+        <Steps workflow={homeWorkflow} />
+        <RelatedGuides />
+        <Questions items={homeFAQs} />
+        <p>
+          <small>
+            For vendor onboarding and AP workflow preparation only. Not tax or
+            legal advice.
+          </small>
+        </p>
+      </article>
     </div>
   )
 }

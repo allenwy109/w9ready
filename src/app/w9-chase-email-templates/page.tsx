@@ -1,13 +1,14 @@
 import { seo, guides } from '../site'
-import { Guide } from '../guide'
+import { Questions, Guide } from '../guide'
 import Templates from './templates'
 const title = 'W-9 chase email templates'
 const lead =
   'Choose a message and replace the bracketed fields before sending. Agree on a secure document exchange method first.'
-export const metadata = seo(guides[2][1], title + ' | W9Ready', lead)
+const path = guides[2][1]
+export const metadata = seo(path, title + ' | W9Ready', lead)
 export default function Page() {
   return (
-    <Guide title={title} lead={lead}>
+    <Guide path={path} title={title} lead={lead}>
       <Templates />
       <h2>Prepare a mail merge</h2>
       <p>
@@ -74,6 +75,14 @@ export default function Page() {
           GMass.
         </li>
       </ol>
+      <Questions
+        items={[
+          [
+            'Should I ask for a tax ID by email?',
+            'Ask the vendor to return the signed form through your agreed secure channel. Keep tax IDs out of email replies.',
+          ],
+        ]}
+      />
     </Guide>
   )
 }

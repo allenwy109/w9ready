@@ -5,6 +5,9 @@ export const guides = [
   ['QuickBooks checklist', '/quickbooks-1099-w9-checklist/'],
   ['Xero tracker', '/xero-1099-w9-tracker/'],
   ['W-9 email templates', '/w9-chase-email-templates/'],
+  ['W-9 readiness statuses', '/w9-readiness-status-guide/'],
+  ['Vendor name matching', '/vendor-name-matching-1099/'],
+  ['Card, check and ACH', '/1099-payment-method-card-vs-check/'],
 ]
 export function seo(
   path: string,

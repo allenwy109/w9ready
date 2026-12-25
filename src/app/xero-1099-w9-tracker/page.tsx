@@ -1,12 +1,13 @@
 import { seo, guides } from '../site'
-import { Guide, Mapping } from '../guide'
+import { Questions, Guide, Mapping } from '../guide'
 const title = 'Xero 1099 and W-9 tracker'
 const lead =
   'Use Xero contacts and bank activity to build a paid-vendor list, then check it against your W-9 records.'
-export const metadata = seo(guides[1][1], title + ' | W9Ready', lead)
+const path = guides[1][1]
+export const metadata = seo(path, title + ' | W9Ready', lead)
 export default function Page() {
   return (
-    <Guide title={title} lead={lead}>
+    <Guide path={path} title={title} lead={lead}>
       <h2>Start with Contacts</h2>
       <p>
         In Contacts &gt; All contacts, choose Export and download the CSV. Keep
@@ -59,6 +60,14 @@ export default function Page() {
         before merging records. Confirm card payments from the underlying
         account when Source only says Spend Money.
       </p>
+      <Questions
+        items={[
+          [
+            'How do I avoid counting a payment twice?',
+            'If a bill payment appears in both reports, keep one payment row. Reconcile the amount and date against the bank activity.',
+          ],
+        ]}
+      />
     </Guide>
   )
 }
