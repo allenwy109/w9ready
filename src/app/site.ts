@@ -14,9 +14,10 @@ export function seo(
   const url = base + path
   const images = [
     {
-      url: base + '/og-image.svg',
+      url: base + '/og-w9ready.png',
       width: 1200,
       height: 630,
+      type: 'image/png',
       alt: 'W9Ready vendor readiness workbench',
     },
   ]

@@ -2,7 +2,7 @@ import '@fontsource-variable/inter/index.css'
 import './globals.css'
 import { contact } from './site'
 import Header from './header'
-export const metadata = { icons: { icon: '/favicon.svg', apple: '/icon.svg' } }
+export const metadata = { icons: { icon: '/favicon.svg', apple: '/favicon.svg' } }
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">

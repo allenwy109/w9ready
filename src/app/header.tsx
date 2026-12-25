@@ -15,8 +15,7 @@ export default function Header() {
     <header>
       <div className="wrap">
         <a className="brand" href="/">
-          <img width="34" height="34" src="/icon.svg" alt="" />
-          W9Ready
+          <img width="126" height="32" src="/logo.svg" alt="W9Ready" />
         </a>
         <button
           className="mobile"

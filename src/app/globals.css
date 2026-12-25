@@ -1,10 +1,16 @@
 :root {
-  --ink: #192830;
-  --muted: #5a696e;
-  --green: #067255;
-  --pale: #e9f6ef;
-  --line: #dce2df;
-  --paper: #f8f9f6;
+  --ink: #0F172A;
+  --secondary: #334155;
+  --muted: #475569;
+  --accent: #1D4ED8;
+  --accent-deep: #1E3A8A;
+  --accent-soft: #EFF6FF;
+  --accent-border: #BFDBFE;
+  --surface: #FFFFFF;
+  --canvas: #F8FAFC;
+  --line: #E2E8F0;
+  --neutral: #F1F5F9;
+  --form-line: #CBD5E1;
   --radius: 16px;
 }
 * {
@@ -12,7 +18,7 @@
 }
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--canvas);
   color: var(--ink);
   font:
     14px/1.55 'Inter Variable',
@@ -25,12 +31,12 @@ body {
   margin: auto;
 }
 a {
-  color: var(--green);
+  color: var(--accent);
   text-underline-offset: 3px;
 }
 header,
 footer {
-  background: white;
+  background: var(--surface);
 }
 header {
   border-bottom: 1px solid var(--line);
@@ -69,15 +75,10 @@ footer a,
   text-decoration: none;
   color: inherit;
 }
-.brand {
-  font-weight: 780;
-  letter-spacing: -1px;
-  font-size: 23px;
-}
 nav {
   gap: 35px;
   font-weight: 550;
-  color: #47565d;
+  color: var(--secondary);
   height: 100%;
 }
 nav > a {
@@ -90,12 +91,12 @@ nav a[aria-current],
 nav a:hover,
 summary:hover,
 footer a:hover {
-  color: var(--green);
+  color: var(--accent);
 }
 nav > a[aria-current]:after {
   content: '';
   height: 3px;
-  background: var(--green);
+  background: var(--accent);
   position: absolute;
   bottom: -1px;
   inset-inline: 0;
@@ -120,10 +121,10 @@ dialog {
   top: 35px;
   right: 0;
   width: 230px;
-  background: white;
+  background: var(--surface);
   border-radius: 12px;
   padding: 12px;
-  box-shadow: 0 10px 40px #163c3021;
+  box-shadow: 0 10px 40px #0F172A21;
   border: 1px solid var(--line);
 }
 nav details a {
@@ -144,9 +145,9 @@ nav details a {
 }
 .privacy {
   display: inline-flex;
-  color: #096547;
-  background: #e6f4eb;
-  border: 1px solid #cbe8d7;
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
   padding: 5px 11px;
   gap: 7px;
   font-size: 12px;
@@ -180,18 +181,18 @@ h2 {
   line-height: 1.3;
 }
 h2 svg {
-  color: var(--green);
+  color: var(--accent);
 }
 .panel,
 article,
 .metrics button,
 .plans section {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow:
-    0 2px 4px #253b3006,
-    0 5px 16px #253b3003;
+    0 2px 4px #0F172A06,
+    0 5px 16px #0F172A03;
 }
 .import {
   padding: 24px 28px 0;
@@ -202,12 +203,16 @@ input,
 select {
   font: inherit;
   border-radius: 8px;
-  border: 1px solid #d5ddda;
+  border: 1px solid var(--form-line);
   padding: 9px 14px;
-  background: white;
+  background: var(--surface);
   color: inherit;
   min-width: 0;
   max-width: 100%;
+}
+input::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 button,
 .primary {
@@ -228,24 +233,29 @@ button svg,
 }
 button:hover,
 .metrics button:hover {
-  background: #f1f7f4;
-  border-color: #94bcaa;
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
 }
 .primary {
-  background: var(--green);
-  color: white;
-  border-color: var(--green);
+  background: var(--accent);
+  color: var(--surface);
+  border-color: var(--accent);
   display: inline-flex;
 }
 .primary:hover {
-  background: #05543f;
+  background: var(--accent-deep);
+}
+.exports button {
+  transition: none;
 }
 button:disabled {
-  opacity: 0.5;
+  color: var(--muted);
+  background: var(--neutral);
+  border-color: var(--line);
   cursor: default;
 }
 .tabs {
-  background: #f1f3f2;
+  background: var(--neutral);
   padding: 4px;
   border-radius: 10px;
   width: fit-content;
@@ -263,10 +273,10 @@ button:disabled {
 }
 .tabs button[aria-pressed='true'],
 .tabs button:hover {
-  color: var(--green);
-  background: white;
-  border-color: #dce5df;
-  box-shadow: 0 1px 3px #152b2512;
+  color: var(--accent);
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: 0 1px 3px #0F172A12;
 }
 .drops {
   display: grid;
@@ -280,8 +290,8 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border: 1.5px dashed #b3c8bf;
-  background: #fafcfb;
+  border: 1.5px dashed var(--form-line);
+  background: var(--canvas);
   border-radius: 12px;
   position: relative;
   padding: 21px 12px;
@@ -301,8 +311,8 @@ button:disabled {
 .drop:hover,
 .drop.filled,
 .drop:focus-within {
-  border-color: var(--green);
-  background: #f3fbf6;
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .drop strong {
   font-size: 16px;
@@ -311,7 +321,7 @@ button:disabled {
   margin-top: 7px;
 }
 .drop b {
-  color: var(--green);
+  color: var(--accent);
   font-weight: 600;
 }
 .tile {
@@ -319,8 +329,8 @@ button:disabled {
   place-items: center;
   width: 44px;
   height: 44px;
-  color: var(--green);
-  background: #e4f3ec;
+  color: var(--accent);
+  background: var(--accent-soft);
   border-radius: 12px;
 }
 small {
@@ -441,7 +451,7 @@ select {
 }
 .metrics span {
   grid-column: span 2;
-  color: #46545b;
+  color: var(--secondary);
 }
 .metrics b {
   font-size: 25px;
@@ -497,7 +507,7 @@ td {
   padding: 13px 10px;
 }
 th {
-  background: #f5f7f5;
+  background: var(--canvas);
   font-size: 12px;
 }
 td {
@@ -521,7 +531,7 @@ td small {
 td button {
   font-size: 12px;
   padding: 7px;
-  color: var(--green);
+  color: var(--accent);
 }
 dialog {
   position: fixed;
@@ -531,7 +541,7 @@ dialog {
   top: 0;
 }
 dialog::backdrop {
-  background: #102a2580;
+  background: #0F172A80;
 }
 .close {
   float: right;
@@ -540,7 +550,7 @@ dialog::backdrop {
 pre {
   white-space: pre-wrap;
   font: inherit;
-  color: #415259;
+  color: var(--secondary);
 }
 footer {
   margin-top: 64px;
@@ -591,7 +601,7 @@ article .tabs {
   margin: 20px 0;
 }
 article pre {
-  background: var(--paper);
+  background: var(--canvas);
   padding: 20px;
   border-radius: 12px;
 }
@@ -608,7 +618,7 @@ article pre {
 .plans b {
   display: block;
   font-size: 30px;
-  color: var(--green);
+  color: var(--accent);
 }
 @media (max-width: 1000px) {
   .hero img {
@@ -664,10 +674,10 @@ article pre {
     left: 0;
     width: 100%;
     height: auto;
-    background: white;
+    background: var(--surface);
     padding: 18px;
     gap: 18px;
-    box-shadow: 0 10px 15px #10302012;
+    box-shadow: 0 10px 15px #0F172A12;
   }
   nav > a {
     display: block;
