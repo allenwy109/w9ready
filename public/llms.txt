@@ -1,0 +1,12 @@
+# W9Ready
+
+> Browser-local W-9 readiness and 1099 preparation. Format checks only. Not tax or legal advice.
+
+- [Workbench](https://w9ready.aiotfy.com/): Match local CSV or XLSX files, flag missing items and export up to 10 rows per CSV for free.
+- [QuickBooks](https://w9ready.aiotfy.com/quickbooks-1099-w9-checklist/): Online and Desktop reports.
+- [Xero](https://w9ready.aiotfy.com/xero-1099-w9-tracker/): Contacts and payments.
+- [Email templates](https://w9ready.aiotfy.com/w9-chase-email-templates/): Requests and mail merge.
+- [Pricing](https://w9ready.aiotfy.com/pricing/): Free starter and planned passes.
+- [Privacy](https://w9ready.aiotfy.com/privacy/): Local processing.
+
+Contact w9ready@aiotfy.com

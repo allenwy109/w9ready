@@ -1,0 +1,44 @@
+import { seo, contact } from '../site'
+export const metadata = seo(
+  '/privacy/',
+  'Privacy | W9Ready',
+  'Learn how W9Ready reads files locally, masks tax IDs and keeps vendor records in browser memory.',
+)
+export default function Page() {
+  return (
+    <article>
+      <span className="privacy">Privacy</span>
+      <h1>Your files stay in your browser</h1>
+      <p className="lead">
+        W9Ready runs as a static site. Your browser reads the spreadsheet and
+        performs every check on your device. No server receives your uploaded
+        files.
+      </p>
+      <h2>What stays in memory</h2>
+      <p>
+        Original cells, including tax IDs, are held in tab memory for column
+        mapping. We collect no vendor data. There is no account, analytics
+        tracker, AI service or browser database. The host serves site files and
+        may log ordinary page requests.
+      </p>
+      <h2>What appears in results</h2>
+      <p>
+        A format check looks for nine digits and rejects repeated digits. It
+        cannot verify identity or IRS records. The results and status report
+        show at most four trailing TIN digits. The mail merge excludes the tax
+        ID field entirely.
+      </p>
+      <h2>What you control</h2>
+      <p>
+        Reset or reload the workbench to clear the current review. Downloads and
+        clipboard copies remain under your control. Protect exported files and
+        share them only with authorized recipients. Opening an email link
+        launches your own mail app.
+      </p>
+      <p>
+        Privacy questions? Contact <a href={'mailto:' + contact}>{contact}</a>{' '}
+        without attaching tax documents or tax IDs.
+      </p>
+    </article>
+  )
+}

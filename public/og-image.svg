@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#f8f9f6"/>
+<g font-family="Arial,sans-serif" fill="#192830">
+<text x="75" y="130" fill="#067255" font-size="54" font-weight="bold">W9Ready</text>
+<text x="75" y="275" font-weight="bold" font-size="76">W-9 readiness</text>
+<text x="75" y="364" font-weight="bold" font-size="76">checker</text>
+<text x="75" y="460" font-size="33">Prepare for 1099 season locally.</text>
+<text x="75" y="524" fill="#067255" font-size="28">w9ready.aiotfy.com</text></g>
+<svg x="595" y="130" width="590" height="355" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 190" fill="none">
+<defs>
+<pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#a2bbaa"/></pattern>
+<radialGradient id="fade"><stop offset=".48" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+<mask id="edge"><ellipse cx="175" cy="95" rx="178" ry="100" fill="url(#fade)"/></mask>
+<filter id="shadow" x="-50%" y="-40%" width="210%" height="210%"><feDropShadow dx="1" dy="5" stdDeviation="4" flood-color="#203e34" flood-opacity=".13"/></filter>
+</defs>
+<path fill="url(#dots)" mask="url(#edge)" d="M0 0h350v190H0z"/>
+<g stroke="#519680" stroke-width="1.6" stroke-linecap="round"><path stroke-dasharray="4 5" d="M112 142C10 170 3 77 66 90M260 54c60-35 80 33 35 50"/><path d="m297 96-5 9 10 2M50 51l4 7m-17 4 9 3m228-46-5 7m18 2-10 5"/></g>
+<g transform="translate(69 44) rotate(-12 56 60)" filter="url(#shadow)">
+<rect width="111" height="123" rx="9" fill="#def3e8" stroke="#73ae99"/>
+<path d="M0 25V9Q0 0 9 0H102Q111 0 111 9V25Z" fill="#158567"/>
+<path stroke="white" stroke-width="3" d="M12 13h43m6 0h8"/>
+<path fill="#fff" stroke="#90bdaa" d="M11 37h89v73H11z"/>
+<path stroke="#90bdaa" d="M11 55h89M11 73h89M11 91h89M31 37v73M69 37v73"/>
+<path stroke="#75af9c" stroke-width="4" d="M38 46h23M38 64h12M38 82h18M38 100h23"/>
+</g>
+<g transform="translate(149 21) rotate(8 55 70)" filter="url(#shadow)">
+<path d="M10 0h80l24 24v105q0 10-10 10H10q-10 0-10-10V10Q0 0 10 0Z" fill="#fff" stroke="#8baba1"/>
+<path d="M90 0v17q0 7 7 7h17" fill="#d6ebe3" stroke="#8baba1"/>
+<text x="14" y="34" font-family="Arial,sans-serif" font-weight="bold" font-size="24" fill="#183f35">W-9</text>
+<path stroke="#d1dbd7" stroke-width="2" d="M14 46h85"/>
+<path stroke="#a3b6af" stroke-linecap="round" stroke-width="4" d="M38 64h54M38 87h38M38 110h48"/>
+<path stroke="#068160" stroke-linejoin="round" stroke-linecap="round" stroke-width="3" d="m15 62 4 5 9-10m-13 28 4 5 9-10m-13 28 4 5 9-10"/>
+</g>
+<g filter="url(#shadow)"><circle cx="252" cy="135" r="34" fill="#087a58" stroke="#fff" stroke-width="4"/><circle cx="252" cy="135" r="26.5" stroke="#61b999"/><path d="m238 135 9 9 19-20" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/></g></svg>
+</svg>
