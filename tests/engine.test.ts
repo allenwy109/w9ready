@@ -16,6 +16,7 @@ import {
   buildStatusReportCsv,
   buildMailMergeCsv,
   buildChaseEmail,
+  exportPlan,
   sanitizeCsvCell,
   followUp,
 } from '../src/lib/export'
@@ -141,6 +142,35 @@ describe('Rules', () => {
   })
 })
 describe('Exports', () => {
+  it('prioritizes late follow-ups before truncating and preserves group order', () => {
+    const other = Array.from({ length: 12 }, (_, i) => ({
+      ...vendors[0],
+      name: 'Other ' + i,
+      status: statuses[[4, 0, 5][i % 3]],
+    }))
+    const action = [3, 1, 2].map((i) => ({
+      ...vendors[0],
+      name: 'Action ' + i,
+      status: statuses[i],
+    }))
+    const input = [...other, ...action]
+    const rows = parseCsv(buildStatusReportCsv(input)).slice(1)
+    expect(rows).toHaveLength(10)
+    expect(rows.slice(0, 3).map((row) => row[5])).toEqual([
+      'Unmatched Payee',
+      'Missing W-9',
+      'Missing/Invalid TIN Format',
+    ])
+    expect(rows.map((row) => row[0])).toEqual(
+      [...action, ...other.slice(0, 7)].map((v) => v.name),
+    )
+    expect(exportPlan(input)).toMatchObject({
+      status: { total: 15, omitted: 5 },
+      mail: { total: 3, omitted: 0 },
+    })
+    expect(exportPlan([...action, ...action, ...action, ...action]).mail)
+      .toMatchObject({ total: 12, omitted: 2 })
+  })
   it('protects both CSVs against formula injection', () => {
     for (const name of [
       "=CMD|' /C calc'!A0",

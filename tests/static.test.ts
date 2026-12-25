@@ -44,3 +44,13 @@ test('public assets, templates and exports follow copy restrictions', () => {
   for (const value of content)
     expect(value).not.toMatch(/[\u2013\u2014]|\.pages\.dev/)
 })
+test('privacy distinguishes cookieless analytics from private vendor data', () => {
+  const policy = readFileSync('src/app/privacy/page.tsx', 'utf8').replace(/\s+/g, ' ')
+  expect(policy).toContain(
+    'uses only cookieless Cloudflare edge performance and aggregate pageview analytics',
+  )
+  expect(policy).toContain(
+    'never collects, logs, or uploads user files, vendor lists, TINs, or form contents',
+  )
+  expect(policy).not.toMatch(/\bno (?:account,? (?:or )?)?(?:analytics|trackers?)/i)
+})

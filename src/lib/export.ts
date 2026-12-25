@@ -16,16 +16,29 @@ function usd(cents: number) {
 const line = (values: (string | number)[]) =>
   values.map(sanitizeCsvCell).join(',')
 type Options = { maxRows?: number; senderName?: string; taxYear?: string }
-const limit = (options: Options) =>
-  Math.min(FREE_EXPORT_LIMIT, Math.max(0, options.maxRows ?? FREE_EXPORT_LIMIT))
+export const followUp = (v: Vendor) => statuses.slice(1, 4).includes(v.status)
+export function exportPlan(results: Vendor[], maxRows = FREE_EXPORT_LIMIT) {
+  const limit = Math.min(FREE_EXPORT_LIMIT, Math.max(0, maxRows))
+  // Stable partition keeps the original order within each group.
+  const action: Vendor[] = []
+  const other: Vendor[] = []
+  for (const vendor of results) {
+    if (followUp(vendor)) action.push(vendor)
+    else other.push(vendor)
+  }
+  function plan(rows: Vendor[]) {
+    const included = rows.slice(0, limit)
+    return { included, total: rows.length, omitted: rows.length - included.length }
+  }
+  return { status: plan(action.concat(other)), mail: plan(action) }
+}
 export function buildStatusReportCsv(
   results: Vendor[],
   options: Pick<Options, 'maxRows'> = {},
 ) {
   return [
     'Vendor Name,Normalized Key,Email,Total Paid (USD),Payment Count,Status,Missing Items,Duplicate Warning,Masked TIN,TIN Status,Recommended Action',
-    ...results
-      .slice(0, limit(options))
+    ...exportPlan(results, options.maxRows).status.included
       .map((v) =>
         [
           line([v.name, v.normalizedKey, v.email]),
@@ -43,7 +56,6 @@ export function buildStatusReportCsv(
       ),
   ].join('\r\n')
 }
-export const followUp = (v: Vendor) => statuses.slice(1, 4).includes(v.status)
 export const templates = {
   'Initial Request': [
     'Request for a signed W-9',
@@ -91,9 +103,7 @@ export function buildChaseEmail(v: Vendor, options: Options = {}) {
 export function buildMailMergeCsv(results: Vendor[], options: Options = {}) {
   return [
     'Vendor Name,Email,Missing Items,Custom Subject,Personalized Body',
-    ...results
-      .filter(followUp)
-      .slice(0, limit(options))
+    ...exportPlan(results, options.maxRows).mail.included
       .map((v) => {
         const { subject, body } = buildChaseEmail(v, options)
         return line([v.name, v.email, v.missingItems.join('; '), subject, body])

@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState, useRef } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import {
   ArrowDownToLine,
   Users,
@@ -39,6 +39,7 @@ import {
   buildStatusReportCsv,
   buildMailMergeCsv,
   buildChaseEmail,
+  exportPlan,
   FREE_EXPORT_LIMIT,
   followUp,
 } from '../lib/export'
@@ -270,6 +271,19 @@ export default function Workbench() {
         s.toLowerCase().includes(query.trim().toLowerCase()),
       ),
   )
+  const { status, mail } = exportPlan(rows)
+  const [confirmation, setConfirmation] = useState('')
+  useEffect(() => setConfirmation(''), [results, query, filter])
+  function downloadCsv(kind: 'status' | 'mail') {
+    const report = kind === 'status'
+    const { included, total, omitted } = report ? status : mail
+    const name = 'w9-' + kind
+    download(name, report ? buildStatusReportCsv(rows) : buildMailMergeCsv(rows))
+    setConfirmation(
+      `Downloaded ${name}.csv: ${included.length} of ${total} ${total === 1 ? 'vendor' : 'vendors'} exported, ${omitted} omitted.` +
+        (report && omitted ? ' Vendors requiring action were prioritized.' : ''),
+    )
+  }
   const loaded = Object.keys(files).length > 0
   return (
     <>
@@ -512,32 +526,40 @@ export default function Workbench() {
           </div>
         )}
         <div className="exports">
+          {status.omitted > 0 && (
+            <p className="export-notice">
+              Free status report exports {status.included.length} of {status.total}{' '}
+              vendors ({status.omitted} omitted). Vendors requiring action come first.
+              {mail.omitted > 0 &&
+                ` Mail merge exports ${mail.included.length} of ${mail.total} follow-up vendors (${mail.omitted} omitted).`}
+            </p>
+          )}
           <div className="actions">
             <button
               className="primary"
               disabled={!rows.length}
-              onClick={() => download('w9-status', buildStatusReportCsv(rows))}
+              onClick={() => downloadCsv('status')}
             >
               <ArrowDownToLine />
               Download Status Report CSV
             </button>
             <button
-              disabled={!rows.some(followUp)}
-              onClick={() => download('w9-mail', buildMailMergeCsv(rows))}
+              disabled={!mail.total}
+              onClick={() => downloadCsv('mail')}
             >
               <ArrowDownToLine />
               Download Mail Merge CSV
             </button>
           </div>
+          <div role="status">{confirmation}</div>
           <small>
             Exports use the current filters. Free exports include up to{' '}
             {FREE_EXPORT_LIMIT} vendors per file. Individual email copies are
             always free.
           </small>
-          {results.length > FREE_EXPORT_LIMIT && (
+          {status.omitted > 0 && (
             <p>
-              Only the first 10 eligible rows per export are included. Pro
-              licensing: $19 Single Business / $39 Accountant Multi-Client.
+              Pro licensing: $19 Single Business / $39 Accountant Multi-Client.
               Stripe Live checkout is being configured. Request early access at{' '}
               <a href={'mailto:' + contact}>{contact}</a>.
             </p>

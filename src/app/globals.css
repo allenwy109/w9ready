@@ -491,6 +491,16 @@ select {
 .actions {
   flex-wrap: wrap;
 }
+.export-notice {
+  margin: 0 0 12px;
+  padding: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-weight: 600;
+}
+.exports [role="status"]:not(:empty) {
+  margin-top: 12px;
+}
 .exports small {
   display: block;
   margin-top: 10px;
@@ -587,6 +597,7 @@ article .primary {
   margin-block: 12px;
 }
 article table {
+  overflow-wrap: normal;
   font-size: 14px;
 }
 article th {
@@ -654,6 +665,9 @@ article pre {
   }
   .results td:nth-child(5):before {
     content: 'TIN: ';
+  }
+  .results td:nth-child(7):before {
+    content: 'Follow-up: ';
   }
 }
 @media (max-width: 740px) {

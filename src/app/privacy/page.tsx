@@ -17,9 +17,15 @@ export default function Page() {
       <h2>What stays in memory</h2>
       <p>
         Original cells, including tax IDs, are held in tab memory for column
-        mapping. We collect no vendor data. There is no account, analytics
-        tracker, AI service or browser database. The host serves site files and
-        may log ordinary page requests.
+        mapping. W9Ready never collects, logs, or uploads user files, vendor
+        lists, TINs, or form contents. There is no account, AI service or
+        browser database.
+      </p>
+      <h2>Site analytics</h2>
+      <p>
+        W9Ready uses only cookieless Cloudflare edge performance and aggregate
+        pageview analytics. The host serves site files and may log ordinary
+        page requests.
       </p>
       <h2>What appears in results</h2>
       <p>
