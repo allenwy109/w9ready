@@ -883,3 +883,62 @@ article .tabs button {
     margin-bottom: 0;
   }
 }
+
+.walkthrough {
+  display: grid;
+  grid-template-columns: minmax(0, 52ch) 280px;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: clamp(20px, 4vw, 48px);
+  margin-top: 32px;
+  padding-block: 32px;
+  border-block: 1px solid var(--line);
+}
+.walkthrough h2 {
+  margin: 0;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.walkthrough p {
+  margin-bottom: 0;
+  color: var(--secondary);
+}
+.walkthrough-player {
+  position: relative;
+  justify-self: center;
+  width: 100%;
+  max-width: 280px;
+  height: auto;
+  aspect-ratio: 9 / 16;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line), 0 6px 18px #0F172A12;
+}
+.walkthrough-player img {
+  width: 100%;
+  height: auto;
+}
+.walkthrough-player svg {
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  padding: 17px 15px 17px 19px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--surface);
+  box-shadow: 0 2px 12px #0F172A40;
+}
+.walkthrough-player:hover svg {
+  background: var(--accent-deep);
+}
+.walkthrough-player:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+@media (max-width: 740px) {
+  .walkthrough {
+    grid-template-columns: 1fr;
+  }
+}

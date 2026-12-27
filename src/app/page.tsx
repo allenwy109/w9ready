@@ -2,6 +2,7 @@ import { seo } from './site'
 import { homeFAQs, homeWorkflow, software } from './geo'
 import { JsonLd, Steps, Questions, RelatedGuides } from './guide'
 import Workbench from './workbench'
+import Walkthrough from './walkthrough'
 import { LockKeyhole } from 'lucide-react'
 export const metadata = seo(
   '/',
@@ -29,6 +30,7 @@ export default function Home() {
       <article className="home-guide">
         <JsonLd data={software} />
         <Steps workflow={homeWorkflow} />
+        <Walkthrough />
         <RelatedGuides />
         <Questions items={homeFAQs} />
         <p>

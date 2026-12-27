@@ -100,6 +100,18 @@ export function validatePage(html, path) {
       step,
     })
   }
+  if (path === '/') {
+    const walkthrough = main.querySelector('.walkthrough')
+    expected.push({
+      '@type': 'VideoObject',
+      name: walkthrough.querySelector('h2').text,
+      description: walkthrough.querySelector('p').text,
+      thumbnailUrl: origin + '/yt-walkthrough-poster.webp',
+      uploadDate: '2026-12-27',
+      duration: 'PT38S',
+      embedUrl: 'https://www.youtube-nocookie.com/embed/1QLUVn5-oHw',
+    })
+  }
   if (path !== '/privacy/' && path !== '/pricing/') {
     const mainEntity = main.querySelectorAll('.faq > div').map((pair) => ({
       '@type': 'Question',

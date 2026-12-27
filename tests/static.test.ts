@@ -111,3 +111,62 @@ test.runIf(existsSync('out')).each(routes)(
     validatePage(readFileSync('out' + path + 'index.html', 'utf8'), path)
   },
 )
+
+test('YouTube paths rewrite to the homepage and stay out of discovery files', () => {
+  const rewrites = `/yt/profile / 200
+/yt/profile/ / 200
+/yt/yt-005 / 200
+/yt/yt-005/ / 200
+`
+  for (const dir of existsSync('out') ? ['public', 'out'] : ['public']) {
+    expect(readFileSync(dir + '/_redirects', 'utf8')).toBe(rewrites)
+    for (const file of ['sitemap.xml', 'llms.txt'])
+      expect(readFileSync(dir + '/' + file, 'utf8')).not.toContain('/yt/')
+  }
+})
+
+test('walkthrough exposes only local media before Play', async () => {
+  const { default: Home } = await import('../src/app/page')
+  const pages = [
+    renderToStaticMarkup(
+      createElement(Layout, { children: createElement(Home) }),
+    ),
+  ]
+  if (existsSync('out')) pages.push(readFileSync('out/index.html', 'utf8'))
+
+  const poster = '/yt-walkthrough-poster.webp'
+  expect(existsSync('public' + poster)).toBe(true)
+  for (const html of pages) {
+    const page = validatePage(html, '/')
+    const scripts = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g
+    const schemas = Array.from(html.matchAll(scripts), ([, json]) =>
+      JSON.parse(json),
+    )
+    const video = schemas.find((schema) => schema['@type'] === 'VideoObject')
+    expect(video).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'VideoObject',
+      name: 'Check vendor W-9 readiness and 1099 blockers in your browser',
+      description:
+        'A 38-second walkthrough showing how W9Ready flags missing W-9 forms, invalid TIN entries, and possible duplicate vendors locally in your browser.',
+      thumbnailUrl: base + poster,
+      uploadDate: '2026-12-27',
+      duration: 'PT38S',
+      embedUrl: 'https://www.youtube-nocookie.com/embed/1QLUVn5-oHw',
+    })
+    expect(video).not.toHaveProperty('contentUrl')
+    expect(JSON.stringify(schemas)).not.toMatch(/[\u2013\u2014!]/)
+    expect(html.replace(scripts, '')).not.toMatch(
+      /(?:youtube(?:-nocookie)?|ytimg)\.com/i,
+    )
+    expect(page.querySelector('iframe')).toBeNull()
+    const button = page.querySelector('.walkthrough button[type="button"]')
+    expect(button.getAttribute('aria-label')).toBe('Play ' + video.name)
+    expect(button.querySelector('img').attributes).toMatchObject({
+      src: poster,
+      width: '540',
+      height: '960',
+      loading: 'lazy',
+    })
+  }
+})
