@@ -1,5 +1,6 @@
+import { howTo } from '../geo'
 import { seo, guides } from '../site'
-import { Questions, Guide } from '../guide'
+import { JsonLd, Questions, Guide } from '../guide'
 import Templates from './templates'
 const title = 'W-9 chase email templates'
 const lead =
@@ -38,6 +39,15 @@ export default function Page() {
           sending.
         </li>
       </ol>
+      <JsonLd
+        data={howTo({
+          name: 'Gmail',
+          steps: [
+            'Import the CSV into the first tab of Google Sheets. In an eligible Gmail account, compose a message and turn on mail merge.',
+            'Choose Add from a spreadsheet, select the sheet and map Email. Enter a shared subject, type @ and select Body. Review the recipients before sending.',
+          ],
+        })}
+      />
       <h3>Outlook and Word</h3>
       <ol>
         <li>
@@ -52,6 +62,15 @@ export default function Page() {
           subject.
         </li>
       </ol>
+      <JsonLd
+        data={howTo({
+          name: 'Outlook and Word',
+          steps: [
+            'Open the CSV in Excel and save as XLSX. In Word select Mailings > Start Mail Merge > E-mail Messages. Choose Select Recipients > Use an Existing List.',
+            'Select the workbook, insert the Body merge field and preview each record. With classic Outlook configured, choose Finish & Merge > Send E-mail Messages. Select Email for To and enter the shared subject.',
+          ],
+        })}
+      />
       <h3>YAMM</h3>
       <ol>
         <li>
@@ -63,6 +82,15 @@ export default function Page() {
           Merge. Select the draft and Email column, test and send.
         </li>
       </ol>
+      <JsonLd
+        data={howTo({
+          name: 'YAMM',
+          steps: [
+            'Import into Sheets and create a Gmail draft with a shared subject and {{Body}} in the message.',
+            'In Sheets, open Extensions > Yet Another Mail Merge > Start Mail Merge. Select the draft and Email column, test and send.',
+          ],
+        })}
+      />
       <h3>GMass</h3>
       <ol>
         <li>
@@ -75,6 +103,15 @@ export default function Page() {
           GMass.
         </li>
       </ol>
+      <JsonLd
+        data={howTo({
+          name: 'GMass',
+          steps: [
+            'Connect the imported Google Sheet from GMass in Gmail and select the recipient column.',
+            'Use {Subject} and {Body} in their corresponding fields. Preview a personalized message and send with GMass.',
+          ],
+        })}
+      />
       <Questions
         items={[
           [

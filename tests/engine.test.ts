@@ -223,3 +223,14 @@ it('preserves exact USD decimals including refunds and rejects malformed amounts
   for (const bad of ['$', '0.005', '1,25', 'abc'])
     expect(() => parseAmountToCents(bad)).toThrow()
 })
+
+it('reproduces the guide examples in separate and combined imports', () => {
+  expect(vendors.find((v) => v.name === 'Acme Design LLC')?.maskedTin).toBe('**-***2014')
+  expect(vendors.find((v) => v.name === 'Harbor Studio')?.maskedTin).toBe('Invalid format')
+  const delta = (v: { name: string }) => v.name === 'Delta Research'
+  expect(vendors.find(delta)?.status).toBe('Unmatched Payee')
+  expect(analyze(csv(paymentsCsv)).find(delta)?.status).toBe('Missing W-9')
+  const input = csv('Vendor Name,Payment Amount,TIN\nA,600,012345678')
+  expect(analyze(input)[0].maskedTin).toBe('*****5678')
+  expect(buildStatusReportCsv(analyze(input))).toContain('*****5678,Valid format')
+})

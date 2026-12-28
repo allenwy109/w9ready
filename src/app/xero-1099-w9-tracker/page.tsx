@@ -1,5 +1,6 @@
+import { howTo } from '../geo'
 import { seo, guides } from '../site'
-import { Questions, Guide, Mapping } from '../guide'
+import { JsonLd, Questions, Guide, Mapping } from '../guide'
 const title = 'Xero 1099 and W-9 tracker'
 const lead =
   'Use Xero contacts and bank activity to build a paid-vendor list, then check it against your W-9 records.'
@@ -40,6 +41,16 @@ export default function Page() {
           for available formats.
         </li>
       </ol>
+      <JsonLd
+        data={howTo({
+          name: 'Choose a payment source',
+          steps: [
+            'For bank activity, find Account Transactions in Reports. Select the paying accounts and the calendar year. Show Contact, Date, Source and the money-out column. Update the report and export to Excel. Exclude transfers and unrelated entries.',
+            'For bills, use Reports > Payable Invoice Summary. Export the report to Excel and reconcile paid amounts against payment dates. A December bill paid in January can belong to a different review year. Split partial payments by date and check direct Spend Money transactions separately.',
+            'Keep one row per payment in USD. Remove titles, blank grouping rows and totals. Avoid combining the same bill payment from both reports. See Xero export help for available formats.',
+          ],
+        })}
+      />
       <Mapping
         system="Xero"
         values={[

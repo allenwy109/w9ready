@@ -1,4 +1,4 @@
-import { breadcrumb, faqPage, howTo, type FAQ, type Workflow } from './geo'
+import { breadcrumb, combinedGuide, tinGuide, faqPage, howTo, type FAQ, type Workflow } from './geo'
 import { guides } from './site'
 
 export function JsonLd({ data }: { data: { '@type': string } }) {
@@ -41,11 +41,20 @@ export function Questions({ items }: { items: FAQ[] }) {
 }
 
 export function RelatedGuides({ current }: { current?: string }) {
+  const links = current === tinGuide[1]
+    ? [guides[3], guides[0], guides[1]]
+    : current === combinedGuide[1]
+      ? [guides[4], guides[3], guides[5]]
+      : current === guides[3][1]
+        ? [...guides, tinGuide]
+        : current === guides[4][1]
+          ? [...guides, combinedGuide]
+          : guides
   return (
     <>
       <h2>Related guides</h2>
       <ul className="related">
-        {guides
+        {links
           .filter(([, url]) => url !== current)
           .map(([label, url]) => (
             <li key={url}>
@@ -94,7 +103,9 @@ export function Guide({
         </small>
       </p>
       <a href="/" className="primary">
-        Open the readiness checker
+        {path === tinGuide[1] || path === combinedGuide[1]
+          ? 'Open the W9Ready readiness checker and try sample data'
+          : 'Open the readiness checker'}
       </a>
     </article>
   )
@@ -138,6 +149,32 @@ export function Mapping({
         a separate Yes or No column based on your signed forms. Keep tax IDs as
         text to preserve leading zeros.
       </p>
+    </>
+  )
+}
+
+export function Troubleshooting({ rows }: { rows: [string, string, string][] }) {
+  return (
+    <>
+      <h2>Troubleshooting</h2>
+      <ScrollTable>
+        <thead>
+          <tr>
+            <th>Symptom</th>
+            <th>Likely cause</th>
+            <th>What to check or fix</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([symptom, cause, fix]) => (
+            <tr key={symptom}>
+              <td>{symptom}</td>
+              <td>{cause}</td>
+              <td>{fix}</td>
+            </tr>
+          ))}
+        </tbody>
+      </ScrollTable>
     </>
   )
 }

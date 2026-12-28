@@ -1,5 +1,6 @@
+import { howTo } from '../geo'
 import { seo, guides } from '../site'
-import { Questions, Guide, Mapping } from '../guide'
+import { JsonLd, Questions, Guide, Mapping } from '../guide'
 const title = 'QuickBooks 1099 and W-9 checklist'
 const lead =
   'Reconcile your vendor list with actual payments from QuickBooks Online or Desktop before requesting missing forms.'
@@ -28,6 +29,16 @@ export default function Page() {
           names. Use positive payment amounts and negative refunds.
         </li>
       </ol>
+      <JsonLd
+        data={howTo({
+          name: 'Export two reports from QuickBooks Online',
+          steps: [
+            'Go to Reports > Standard reports > Vendors and payables > Vendor Contact List. You can also search Reports for the title. Customize the columns to include vendor name, email and available tax details. Run the report and choose Export to Excel.',
+            'Open Reports > Standard reports > Expenses and vendors > Transaction List by Vendor. Set a custom date range from January 1 through December 31 of the year under review. Include the vendor, transaction type, amount and payment method where available.',
+            'Run and export to Excel. Keep checks, paid expenses and bill payments. Remove unpaid bills, headings and subtotals. Fill down grouped vendor names. Use positive payment amounts and negative refunds.',
+          ],
+        })}
+      />
       <h2>Using QuickBooks Desktop</h2>
       <p>
         Choose Reports &gt; List &gt; Vendor Contact List. Then open Reports

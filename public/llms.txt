@@ -15,6 +15,8 @@ File processing is 100% browser-local with zero uploads. W9Ready reads CSV and X
 - [W-9 readiness statuses](https://w9ready.aiotfy.com/w9-readiness-status-guide/)
 - [Vendor name matching](https://w9ready.aiotfy.com/vendor-name-matching-1099/)
 - [Card payments, checks and ACH](https://w9ready.aiotfy.com/1099-payment-method-card-vs-check/)
+- [TIN masking and leading zeros](https://w9ready.aiotfy.com/w9-tin-masking-leading-zeros/)
+- [Combined vendor and payment files for 1099 review](https://w9ready.aiotfy.com/combined-vendor-payment-file-1099/)
 - [Pricing](https://w9ready.aiotfy.com/pricing/)
 - [Privacy](https://w9ready.aiotfy.com/privacy/)
 
@@ -31,6 +33,12 @@ Two-file mode compares a vendor directory with annual payments. In a single comb
 
 ### What happens to TINs?
 Results and status reports show masked TINs with only the trailing four digits or a missing or invalid format note. Mail merge files omit TINs. Format checks cannot verify identity.
+
+### How do I keep leading zeros in a TIN?
+Format the TIN column as text before entering or pasting tax IDs. If a zero was lost, check the signed W-9 and correct the source before import.
+
+### How can I check for payees missing from my directory?
+Use two files. Map Vendor Name in both files and Payment Amount in the ledger. Check Missing Items for Vendor directory record, even when the status is Below Threshold.
 
 ### Does W9Ready send email?
 No. W9Ready prepares email text and a mail merge CSV. Use your own mail service and agree on a secure channel for tax documents.

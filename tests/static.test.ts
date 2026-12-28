@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import Layout from '../src/app/layout'
 import {
   validatePage,
+  guideRestrictions,
+  newGuides,
   routes as expectedRoutes,
   disallowed,
 } from '../scripts/validate-page.mjs'
@@ -20,11 +22,11 @@ import {
   templates,
 } from '../src/lib/export'
 
-const routes = ['/', ...guides.map((g) => g[1]), '/pricing/', '/privacy/']
-test('nine static routes use production metadata', () => {
+const routes = ['/', ...guides.map((g) => g[1]), ...newGuides, '/pricing/', '/privacy/']
+test('eleven static routes use production metadata', () => {
   expect(base).toBe('https://w9ready.aiotfy.com')
   const sitemap = readFileSync('public/sitemap.xml', 'utf8')
-  expect(sitemap.match(/<loc>/g)).toHaveLength(9)
+  expect(sitemap.match(/<loc>/g)).toHaveLength(11)
   expect([...routes].sort()).toEqual([...expectedRoutes].sort())
   const index = readFileSync('public/llms.txt', 'utf8')
   for (const path of routes) {
@@ -39,6 +41,16 @@ test('nine static routes use production metadata', () => {
     expect(result.twitter).toMatchObject({ card: 'summary_large_image' })
   }
 })
+test('new guide sources and discovery copy meet publication restrictions', () => {
+  for (const path of newGuides) {
+    expect(readFileSync('src/app' + path + 'page.tsx', 'utf8')).not.toMatch(guideRestrictions)
+  }
+  const index = readFileSync('public/llms.txt', 'utf8')
+  expect(index).not.toMatch(guideRestrictions)
+  expect(index).toContain('### How do I keep leading zeros in a TIN?')
+  expect(index).toContain('### How can I check for payees missing from my directory?')
+})
+
 test('public assets, templates and exports follow copy restrictions', () => {
   expect(existsSync('.github')).toBe(false)
   const parse = (s: string) => parseSpreadsheetFile('sample.csv', s)
@@ -78,6 +90,7 @@ test.each(routes)(
       path === '/'
         ? await import('../src/app/page')
         : await import(`../src/app/${path.slice(1, -1)}/page.tsx`)
+    expect(metadata.openGraph.url).toBe(base + path)
     expect(metadata.alternates.canonical).toBe(base + path)
     const html = renderToStaticMarkup(
       createElement(Layout, { children: createElement(Page) }),
@@ -85,6 +98,9 @@ test.each(routes)(
     const page = validatePage(html, path)
     const main = page.querySelector('main')
     if (path === '/') {
+      for (const url of newGuides) {
+        expect(page.querySelector('a[href="' + url + '"]')).toBeNull()
+      }
       expect(main.text).toContain(
         'For vendor onboarding and AP workflow preparation only. Not tax or legal advice.',
       )

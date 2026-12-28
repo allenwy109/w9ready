@@ -3,6 +3,9 @@ import { base } from './site'
 export type FAQ = readonly [question: string, answer: string]
 export type Workflow = { name: string; steps: readonly string[] }
 
+export const tinGuide = ['TIN masking and leading zeros', '/w9-tin-masking-leading-zeros/']
+export const combinedGuide = ['Combined vendor and payment files', '/combined-vendor-payment-file-1099/']
+
 export const software = {
   '@type': 'SoftwareApplication',
   name: 'W9Ready',
