@@ -1,7 +1,16 @@
 "use client";
 import {useEffect, useState} from "react";
 
-type Order = {
+import {useSyncExternalStore} from "react";
+type Access={sku:string;workspace:string;token:string;id:string};
+let current:Access|null=null;
+const listeners=new Set<()=>void>();
+function publish(value:Access|null){current=value;listeners.forEach(fn=>fn())}
+function subscribe(fn:()=>void){listeners.add(fn);return ()=>{listeners.delete(fn)}}
+export function useAccess(){return useSyncExternalStore(subscribe,()=>current,()=>null)}
+
+const plans: [string,number,string,number][]=[["single",1900,"Single Business · full CSV exports",1],["accountant",3900,"Accountant · multi-client CSV exports",0]];
+type Order = { workspace_ids:string[];
   id: string; sku: string; status: string; active: boolean; manageable: boolean;
   amount_minor: number; currency: string; created_at: string; paid_until: string | null;
   cancel_at_period_end: boolean;
@@ -18,16 +27,35 @@ export default function BillingAccount({product, origin}: {product:string; origi
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
   const [host,setHost]=useState(false);
-  const pilot=product==="kitpick"?"pro":product==="localledger"?"all":"";
+
   useEffect(()=>{
     setHost(window.location.origin===origin);
     if(new URLSearchParams(location.search).has("billing"))setShow(true);
   },[origin]);
+  async function openOrder(o:Order,workspace:string){
+    const args={token,id:o.id,sku:o.sku,workspace};
+    const grant=await call("account/activate",args);
+    if(grant.sku!==o.sku||grant.workspace!==workspace)throw Error("Invalid access response");
+    publish(args);setNotice("Workspace active. Return to the workbench.");await refresh(token);
+  }
+  useEffect(()=>{
+    if(!token)return;
+    let stopped=false;
+    const check=async()=>{
+      const access=current;
+      if(!access||access.token!==token)return;
+      try{await call("account/activate",access)}
+      catch{if(!stopped&&access===current){publish(null);setNotice("Access expired. Refresh purchases or sign in again.")}}
+    };
+    const timer=setInterval(check,30000);
+    window.addEventListener("focus",check);
+    return ()=>{stopped=true;clearInterval(timer);window.removeEventListener("focus",check);publish(null)};
+  },[token]);
   if(!host||!api||!/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.aiotfy\.com$/.test(api))return null;
   async function call(path:string, args:Record<string,string>){
     const r=await fetch(api+"/v1/"+path,{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({...args,product}),credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
-    if(!r.ok)throw Error(r.status===401?"Please verify your email again.":r.status===403?"Check your code or request a new one.":"Unable to complete this request. Please try again later.");
+    if(!r.ok)throw Error(r.status===404&&path==="order-status"?"Unknown order":r.status===401?"Please verify your email again.":r.status===403?"Check your code or request a new one.":"Unable to complete this request. Please try again later.");
     const value=await r.json();
     if(value.sandbox!==true)throw Error("Invalid billing response.");
     return value;
@@ -36,7 +64,7 @@ export default function BillingAccount({product, origin}: {product:string; origi
     setBusy(true);setNotice("");
     try{await action()}catch(e){setNotice(e instanceof Error?e.message:"Please try again.")}finally{setBusy(false)}
   }
-  async function checkout(){
+  async function checkout(pilot:string){
     const key="billing:test:"+product+":"+pilot;
     let info=JSON.parse(sessionStorage.getItem(key)||"null");
     if(!info){
@@ -44,9 +72,9 @@ export default function BillingAccount({product, origin}: {product:string; origi
       info={id:crypto.randomUUID(),sku:pilot,claim:btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","")};
       sessionStorage.setItem(key,JSON.stringify(info));
     }else{
-      const state=await call("order-status",info);
-      if(state.status==="paid"){setNotice("Payment received. Verify your email to see purchases.");return}
-      if(state.status==="expired"){sessionStorage.removeItem(key);setNotice("Checkout expired. Try again.");return}
+      const state=await call("order-status",info).catch(e=>{if(e.message!=="Unknown order")throw e;return {status:"pending"}});
+      if(state.status==="paid"){sessionStorage.removeItem(key);setNotice("Payment received. Verify your email to see purchases.");return}
+      if(["expired","failed","refunded"].includes(state.status)){sessionStorage.removeItem(key);setNotice("Checkout expired. Try again.");return}
     }
     const data=await call("checkout",info);
     const url=new URL(data.url);
@@ -55,17 +83,18 @@ export default function BillingAccount({product, origin}: {product:string; origi
   }
   async function refresh(key:string){
     const data=await call("account/history",{token:key});
+    if(current&&!data.orders.some((o:Order)=>o.id===current?.id&&o.active))publish(null);
     setOrders(data.orders);
   }
   function reset(){
-    setOrders([]);setToken("");setSent(false);setCode("");setEmail("");setNotice("");
+    publish(null);setOrders([]);setToken("");setSent(false);setCode("");setEmail("");setNotice("");
   }
-  return <aside aria-label="Sandbox billing" style={{margin:"20px auto",maxWidth:600,padding:16,color:"#172330",background:"white",border:"1px solid #bbc6d2",borderRadius:12}}>
+  return <aside id="billing-account" aria-label="Sandbox billing" style={{margin:"20px auto",maxWidth:600,padding:16,color:"#172330",background:"white",border:"1px solid #bbc6d2",borderRadius:12}}>
     <button type="button" aria-expanded={show} onClick={()=>setShow(!show)}>Purchases &amp; subscriptions · Sandbox</button>
     {show&&<div style={{display:"grid",gap:12,paddingTop:12}}>
-      {pilot&&<button type="button" disabled={busy} onClick={()=>run(checkout)}>
-        {pilot==="all"?"Test All-Access · US$49 once":"Test Pro · US$19/month"} + applicable tax
-      </button>}
+      {plans.map(([sku,cents,label])=><button key={sku} type="button" disabled={busy} onClick={()=>run(()=>checkout(sku))}>
+        Test {label} · US${(cents/100).toFixed(2)} {product==="stocklabel"?"/ month":"once"} + applicable tax
+      </button>)}
       {!token?<form style={{display:"grid",gap:8}} onSubmit={e=>{e.preventDefault();void run(async()=>{
         if(!sent){await call("account/request",{email});setSent(true);setNotice("Check your test mailbox. Codes expire in 10 minutes.");return}
         const data=await call("account/verify",{email,code});setCode("");setToken(data.token);await refresh(data.token);
@@ -81,6 +110,17 @@ export default function BillingAccount({product, origin}: {product:string; origi
           <strong>{o.sku} · {o.status}</strong>
           <p>{o.created_at.slice(0,10)} · {o.currency.toUpperCase()} {(o.amount_minor/100).toFixed(2)} before tax · {o.active?"Access active":"Access inactive"}</p>
           {o.paid_until&&<p>{o.cancel_at_period_end?"Ends":"Paid through"} {o.paid_until.slice(0,10)}</p>}
+          {o.active&&<div>
+            {(o.workspace_ids||[]).map((w,i)=><button type="button" disabled={busy} key={w}
+              onClick={()=>run(()=>openOrder(o,w))}>Open {product==="tonefolio"?w:"workspace "+(i+1)}</button>)}
+            {plans.filter(([s])=>s===o.sku).map(([, , ,slots])=>!slots||o.workspace_ids.length<slots?
+              <button type="button" key={o.id} disabled={busy} onClick={()=>run(async()=>{
+                const w=product==="tonefolio"?sessionStorage.getItem("billing:season"):crypto.randomUUID();
+                if(!w)throw Error("Choose your season first.");
+                if(slots&&!confirm("Use one slot for "+(product==="tonefolio"?w:"a new workspace")+"? Local files are not uploaded or backed up."))return;
+                await openOrder(o,w);
+              })}>{slots?"Activate new ("+(slots-o.workspace_ids.length)+" left)":"Use this plan"}</button>:null)}
+          </div>}
           {o.manageable&&<button type="button" disabled={busy} onClick={()=>run(async()=>{
             const data=await call("account/portal",{token,id:o.id});
             const url=new URL(data.url);

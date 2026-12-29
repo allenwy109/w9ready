@@ -1,4 +1,5 @@
 'use client'
+import {useAccess} from "../app/BillingAccount";
 import { useEffect, useMemo, useState, useRef } from 'react'
 import {
   ArrowDownToLine,
@@ -143,6 +144,8 @@ function sourceOf(sheet: Sheet, file: string): Source {
   return { ...sheet, file, mapping: detectMapping(sheet.headers) }
 }
 export default function Workbench() {
+  const access=useAccess();
+
   const [files, setFiles] = useState<Record<number, Source>>({})
   const [single, setSingle] = useState(false)
   const [preset, setPreset] = useState('600'),
@@ -270,14 +273,14 @@ export default function Workbench() {
         s.toLowerCase().includes(query.trim().toLowerCase()),
       ),
   )
-  const { status, mail } = exportPlan(rows)
+  const { status, mail } = exportPlan(rows,FREE_EXPORT_LIMIT,!!access)
   const [confirmation, setConfirmation] = useState('')
   useEffect(() => setConfirmation(''), [results, query, filter])
   function downloadCsv(kind: 'status' | 'mail') {
     const report = kind === 'status'
     const { included, total, omitted } = report ? status : mail
     const name = 'w9-' + kind
-    download(name, report ? buildStatusReportCsv(rows) : buildMailMergeCsv(rows))
+    download(name, report ? buildStatusReportCsv(rows,{full:!!access}) : buildMailMergeCsv(rows,{full:!!access}))
     setConfirmation(
       `Downloaded ${name}.csv: ${included.length} of ${total} ${total === 1 ? 'vendor' : 'vendors'} exported, ${omitted} omitted.` +
         (report && omitted ? ' Vendors requiring action were prioritized.' : ''),
@@ -286,6 +289,7 @@ export default function Workbench() {
   const loaded = Object.keys(files).length > 0
   return (
     <>
+      {access&&<div role="status" style={{padding:12,background:"#e8f7ee",color:"#153e29"}}>Sandbox · {access.sku} active · all filtered rows · {access.sku==="accountant"?"multiple clients":"one business"}</div>}
       <section className="panel import">
         <div className="bar">
           <h2>

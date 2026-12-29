@@ -15,10 +15,10 @@ function usd(cents: number) {
 }
 const line = (values: (string | number)[]) =>
   values.map(sanitizeCsvCell).join(',')
-type Options = { maxRows?: number; senderName?: string; taxYear?: string }
+type Options = { full?:boolean; maxRows?: number; senderName?: string; taxYear?: string }
 export const followUp = (v: Vendor) => statuses.slice(1, 4).includes(v.status)
-export function exportPlan(results: Vendor[], maxRows = FREE_EXPORT_LIMIT) {
-  const limit = Math.min(FREE_EXPORT_LIMIT, Math.max(0, maxRows))
+export function exportPlan(results: Vendor[], maxRows = FREE_EXPORT_LIMIT, full=false) {
+  const limit = full?results.length:Math.min(FREE_EXPORT_LIMIT, Math.max(0, maxRows))
   // Stable partition keeps the original order within each group.
   const action: Vendor[] = []
   const other: Vendor[] = []
@@ -34,11 +34,11 @@ export function exportPlan(results: Vendor[], maxRows = FREE_EXPORT_LIMIT) {
 }
 export function buildStatusReportCsv(
   results: Vendor[],
-  options: Pick<Options, 'maxRows'> = {},
+  options: Pick<Options, 'maxRows'|'full'> = {},
 ) {
   return [
     'Vendor Name,Normalized Key,Email,Total Paid (USD),Payment Count,Status,Missing Items,Duplicate Warning,Masked TIN,TIN Status,Recommended Action',
-    ...exportPlan(results, options.maxRows).status.included
+    ...exportPlan(results, options.maxRows,options.full).status.included
       .map((v) =>
         [
           line([v.name, v.normalizedKey, v.email]),
@@ -103,7 +103,7 @@ export function buildChaseEmail(v: Vendor, options: Options = {}) {
 export function buildMailMergeCsv(results: Vendor[], options: Options = {}) {
   return [
     'Vendor Name,Email,Missing Items,Custom Subject,Personalized Body',
-    ...exportPlan(results, options.maxRows).mail.included
+    ...exportPlan(results, options.maxRows,options.full).mail.included
       .map((v) => {
         const { subject, body } = buildChaseEmail(v, options)
         return line([v.name, v.email, v.missingItems.join('; '), subject, body])
