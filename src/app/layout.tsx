@@ -1,3 +1,4 @@
+import BillingAccount from "./BillingAccount";
 import '@fontsource-variable/inter/index.css'
 import './globals.css'
 import { contact } from './site'
@@ -33,6 +34,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </footer>
+      <BillingAccount product="w9ready" origin="https://w9ready.aiotfy.com" />
       </body>
     </html>
   )
