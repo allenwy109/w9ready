@@ -1,4 +1,5 @@
 'use client'
+import {hqEvent} from "../app/HqControls";
 import { useEffect, useMemo, useState, useRef } from 'react'
 import {
   ArrowDownToLine,
@@ -78,7 +79,7 @@ function download(name: string, csv: string) {
     new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }),
   )
   a.download = name + '.csv'
-  a.click()
+  hqEvent('result'); a.click(); hqEvent('export')
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
 function Drop({
@@ -163,7 +164,7 @@ export default function Workbench() {
     search('')
     preview(undefined)
   }
-  async function sample() {
+  async function sample() { hqEvent('sample');
     clear()
     setSingle(false)
     setPreset('600')
@@ -184,7 +185,7 @@ export default function Workbench() {
         },
       })
   }
-  async function load(i: number, file: File) {
+  async function load(i: number, file: File) { hqEvent('import');
     const token = generation.current,
       request = ++pending.current[i]
     warn('')

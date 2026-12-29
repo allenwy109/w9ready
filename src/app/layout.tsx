@@ -5,12 +5,14 @@ import Header from './header'
 export const metadata = {
   icons: { icon: '/favicon.svg', apple: '/favicon.svg' },
 }
+import HqControls, {RelatedTool} from "./HqControls";
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <body>
         <Header />
         <main>{children}</main>
+        <RelatedTool /><HqControls />
         <footer>
           <div className="wrap">
             <span>
