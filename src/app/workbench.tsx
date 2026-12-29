@@ -264,8 +264,10 @@ export default function Workbench() {
       }
     }
   }, [files, single, custom, preset])
+  const [review, setReview] = useState('all')
   const rows = results.filter(
     (v) =>
+      (review==='all'||(review==='duplicate'&&v.duplicateWarning)||(review==='missing'&&v.missingItems.length>0)||(review==='follow'&&followUp(v))) &&
       (!filter || v.status === filter) &&
       [v.name, v.email, v.normalizedKey].some((s) =>
         s.toLowerCase().includes(query.trim().toLowerCase()),
@@ -273,7 +275,7 @@ export default function Workbench() {
   )
   const { status, mail } = exportPlan(rows)
   const [confirmation, setConfirmation] = useState('')
-  useEffect(() => setConfirmation(''), [results, query, filter])
+  useEffect(() => setConfirmation(''), [results, query, filter, review])
   function downloadCsv(kind: 'status' | 'mail') {
     const report = kind === 'status'
     const { included, total, omitted } = report ? status : mail
@@ -441,6 +443,10 @@ export default function Workbench() {
       <section className="panel results">
         <div className="bar">
           <h2>Vendor results</h2>
+          <label>Review <select value={review} onChange={e=>setReview(e.target.value)}>
+            <option value="all">All records</option><option value="duplicate">Possible duplicates</option>
+            <option value="missing">Missing fields</option><option value="follow">Follow-up needed</option>
+          </select></label>
           {filter && (
             <button onClick={() => select('')}>
               {filter}
