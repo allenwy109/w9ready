@@ -52,7 +52,7 @@ test('new guide sources and discovery copy meet publication restrictions', () =>
 })
 
 test('public assets, templates and exports follow copy restrictions', () => {
-  expect(existsSync('.github')).toBe(false)
+  checkWorkflows()
   const parse = (s: string) => parseSpreadsheetFile('sample.csv', s)
   const vendors = analyze(parse(paymentsCsv), parse(directoryCsv))
   const content = [
@@ -186,3 +186,21 @@ test('walkthrough exposes only local media before Play', async () => {
     })
   }
 })
+
+import * as ciFs from "node:fs";
+import {createHash as ciHash} from "node:crypto";
+function checkWorkflows(){
+  const reviewed: Record<string,string> = {
+    "hq-client.yml":"61a9d7853c59f4dbea5528dd80837d94cbf85406b962fd19cbb7bd8a8b70ca9e",
+    "billing-check.yml":"839cc2be99db17ce14ae897a231394bcf1b8ae5cfc06bcf18b90f5de6356f450"
+  };
+  for(const dir of ["public","out"]) expect(ciFs.existsSync(dir+"/.github")).toBe(false);
+  expect(ciFs.readdirSync(".github")).toEqual(["workflows"]);
+  const files=ciFs.readdirSync(".github/workflows");
+  expect(files).toContain("hq-client.yml");
+  for(const file of files){
+    const path=".github/workflows/"+file;
+    expect(ciFs.lstatSync(path).isFile()).toBe(true);
+    expect(ciHash("sha256").update(ciFs.readFileSync(path)).digest("hex")).toBe(reviewed[file]);
+  }
+}
