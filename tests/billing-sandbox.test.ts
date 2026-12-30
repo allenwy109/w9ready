@@ -169,3 +169,83 @@ test('payer identity survives payment edits but changes with the payer EIN', asy
   expect(await key('12-3456789', '1')).toBe(await key('123456789', '2'))
   expect(await key('12-3456789', '1')).not.toBe(await key('223456789', '1'))
 })
+
+function singleSlot() {
+  const records = new Map<string, string>()
+  const storage = {
+    getItem: (key: string) => records.get(key) ?? null,
+    setItem: (key: string, value: string) => records.set(key, value),
+  } as unknown as Storage
+  const confirm = vi.fn(() => true)
+  vi.stubGlobal('confirm', confirm)
+  return {
+    confirm,
+    open: (project: string) => prepareWorkspace(storage, 'single', project, !records.size),
+    check: (project: string) => checkWorkspace(storage, 'single', project),
+  }
+}
+
+async function csvProject(row: Record<string, string>) {
+  const headers = Object.keys(row)
+  return await businessKey([{ format: 'csv', headers, rows: [row] }]) + '/' + await datasetId([headers, [row]])
+}
+
+test.each(['N/A', ' ', 'unknown', '000000000', '---'])('payer ID %s cannot mask a different payer', async id => {
+  const slot = singleSlot()
+  const first = await csvProject({ 'Payer ID': id, 'Payer Name': 'Alpha', 'Vendor Name': 'A', TIN: '123456789' })
+  const next = await csvProject({ 'Payer ID': id, 'Payer Name': 'Beta', 'Vendor Name': 'B', TIN: '223456789' })
+  slot.open(first)!()
+  slot.confirm.mockClear()
+  expect(() => slot.open(next)).toThrow('Different business')
+  expect(slot.confirm).not.toHaveBeenCalled()
+  slot.check(first)
+})
+
+test('Single confirms a missing TIN fill and verifies the updated standard file for paid export', async () => {
+  const slot = singleSlot()
+  const file = (TIN: string, name = 'Acme LLC') => csvProject({
+    'Vendor Name': name, Email: '', 'W-9 On File': 'Yes', TIN, 'Entity Type': 'LLC', 'Payment Amount': '700',
+  })
+  const first = await file('')
+  const updated = await file('12-3456789')
+  slot.open(first)!()
+  slot.confirm.mockReturnValueOnce(false)
+  expect(slot.open(updated)).toBeNull()
+  slot.check(first)
+  slot.open(updated)!()
+  const access = { sku: 'single', id: 'order', project: updated, verify: vi.fn(async () => { slot.check(updated) }) }
+  publish(access)
+  expect(await verifyForExport(access)).toBe(true)
+  expect(access.verify).toHaveBeenCalledOnce()
+  for (const other of [await file('223456789'), await file('123456789', 'Beta'), first])
+    expect(() => slot.open(other)).toThrow('Different business')
+})
+
+test('original directory digest upgrades and TINs stay pinned to each canonical supplier', async () => {
+  const slot = singleSlot()
+  const headers = ['Vendor Name', 'TIN']
+  const project = async (a: string, b: string) => {
+    const rows = [{ 'Vendor Name': 'Beta', TIN: b }, { 'Vendor Name': ' Alpha ', TIN: a }]
+    return await businessKey([{ format: 'csv', headers, rows }]) + '/' + await datasetId([headers, rows])
+  }
+  const digest = await datasetId(['directory', '["alpha",""]', '["beta","223456789"]'])
+  const original = await project('', '223456789')
+  expect(await businessWorkspace('order', original)).toBe(await businessWorkspace('order', digest + '/old'))
+  slot.open(digest + '/old')!()
+  slot.open(original)!()
+  slot.open(await project('123456789', '223456789'))!()
+  const swapped = await project('223456789', '123456789')
+  expect(() => slot.open(swapped)).toThrow('Different business')
+})
+
+test('a locally retained placeholder binding can migrate only with its original file', async () => {
+  const slot = singleSlot()
+  const row = { 'Payer ID': 'N/A', 'Payer Name': 'Alpha', 'Vendor Name': 'A', TIN: '123456789' }
+  const original = await csvProject(row)
+  slot.open(await datasetId(['payer', 'n/a']) + '/' + original.split('/')[1])!()
+  const other = await csvProject({ ...row, 'Payer Name': 'Beta' })
+  expect(() => slot.open(other)).toThrow('Different business')
+  slot.open(original)!()
+  slot.check(original)
+  expect(() => slot.open(other)).toThrow('Different business')
+})

@@ -45,31 +45,54 @@ export function useAccess(files: Record<number, Source>, single: boolean) {
 // the complete canonical directory in that case, ignoring amounts/status.
 export async function businessKey(sheets: Source[]) {
   const payerIds = new Set<string>()
+  const oldIds = new Set<string>()
   const payerNames = new Set<string>()
   for (const { headers, rows } of sheets) {
-    for (const h of headers.filter(h => /^(payer|business|enterprise)(name)?$/i.test(h.replace(/[\s_-]/g, '')))) {
+    for (const h of headers.filter(h => /^(payer|business|enterprise)(legalname|name)?$/i.test(h.replace(/[\s_-]/g, '')))) {
       for (const row of rows) {
         const name = normalizeVendorKey(row[h] || '')
         if (name) payerNames.add(name)
       }
     }
-    for (const h of headers.filter(h => /^(payer|business|company)(ein|tin|taxid|id)$/i.test(h.replace(/[\s_-]/g, '')))) {
+    for (const h of headers.filter(h => /^(payer|business|company|enterprise)(ein|tin|taxid|id)$/i.test(h.replace(/[\s_-]/g, '')))) {
       for (const row of rows) {
         const id = row[h]?.replace(/[\s-]/g, '').toLowerCase()
-        if (id) payerIds.add(id)
+        if (id) oldIds.add(id)
+        // Only a formatted tax identifier can supersede the payer name.
+        if (id && /^\d{9}$/.test(id) && !/^(\d)\1{8}$/.test(id)) payerIds.add(id)
       }
     }
   }
+  const key = await enterpriseKey(sheets, payerIds, payerNames)
+  if (oldIds.size === payerIds.size) return key
+  // Keep the superseded ID digest only for exact local file migration.
+  return key + '~' + await datasetId(['payer', ...Array.from(oldIds).sort()])
+}
+
+async function enterpriseKey(sheets: Source[], payerIds: Set<string>, payerNames: Set<string>) {
   if (payerIds.size) return datasetId(['payer', ...Array.from(payerIds).sort()])
   if (payerNames.size) return datasetId(['payer-name', ...Array.from(payerNames).sort()])
   const directory = sheets[0]
   const { name, tin } = detectMapping(directory.headers)
-  const keys = directory.rows.map(row => JSON.stringify([
-    normalizeVendorKey(row[name] || ''), (row[tin] || '').replace(/[\s-]/g, ''),
-  ]))
-  if (!name || directory.rows.some(row => !row[name]?.trim()))
-    return datasetId(['exact', ...sheets.map(s => [s.headers, s.rows])])
-  return datasetId(['directory', ...Array.from(new Set(keys)).sort()])
+  const vendors = new Map<string, Set<string>>()
+  for (const row of directory.rows) {
+    const vendor = normalizeVendorKey(row[name] || '')
+    if (!name || !vendor) return datasetId(['exact', ...sheets.map(s => [s.headers, s.rows])])
+    const values = vendors.get(vendor) ?? new Set<string>()
+    values.add((row[tin] || '').replace(/[\s-]/g, ''))
+    vendors.set(vendor, values)
+  }
+  const names = Array.from(vendors.keys()).sort()
+  const keys = names.flatMap(n => Array.from(vendors.get(n)!, t => JSON.stringify([n, t])))
+  // Preserve the original deterministic workspace digest. Local comparison
+  // also needs the directory and each supplier's TIN commitment in name order.
+  const digest = await datasetId(['directory', ...keys.sort()])
+  const directoryKey = await datasetId(['names', ...names])
+  const pins = await Promise.all(names.map(n => {
+    const values = vendors.get(n)!
+    return values.size === 1 && values.has('') ? '' : datasetId([n, ...Array.from(values).sort()])
+  }))
+  return [digest, directoryKey, ...pins].join('.')
 }
 
 export function bindDataset(sheets: (Source | undefined)[]) {

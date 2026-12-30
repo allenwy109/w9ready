@@ -37,16 +37,27 @@ function readWorkspace(storage: Storage, workspace: string, project: string) {
 }
 
 export function businessWorkspace(order: string, project: string) {
-  return workspaceId(order, project.split('/')[0])
+  return workspaceId(order, project.split(/[~./]/)[0])
+}
+
+function sameBusiness(previous: string, next: string) {
+  const [digest, names, ...pins] = previous.split('~')[0].split('.')
+  const [nextDigest, nextNames, ...nextPins] = next.split('.')
+  // Existing digest-only bindings can upgrade on a matching original import.
+  if (digest === nextDigest) return true
+  return !!names && names === nextNames && pins.length === nextPins.length &&
+    pins.every((pin, i) => !pin || pin === nextPins[i])
 }
 
 // Only a user-initiated activation may create or update a binding.
 export function prepareWorkspace(storage: Storage, workspace: string, project: string, isNew: boolean, intended?: string) {
   const {key, bound} = readWorkspace(storage, workspace, project)
   if (isNew && bound !== null) throw Error('Workspace already used. Activate a new slot.')
-  const [business, dataset] = project.split('/')
-  const legacy = bound && !bound.includes('/') && bound === dataset
-  if (bound && !legacy && bound.split('/')[0] !== business)
+  const [identity, dataset] = project.split('/')
+  const [business, oldDigest] = identity.split('~')
+  // An exact file match also migrates bindings made with a placeholder payer ID.
+  const legacy = dataset && (bound === dataset || (oldDigest && bound === oldDigest + '/' + dataset))
+  if (bound && !legacy && !sameBusiness(bound.split('/')[0], business))
     throw Error('Different business. Activate a new workspace slot.')
   if (!isNew && !bound && workspace !== intended) throw Error('Business unknown on this browser. Activate a new workspace slot.')
   if (bound !== project && !confirm(!isNew && !bound
