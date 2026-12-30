@@ -149,8 +149,17 @@ const actions: Record<Status, string> = {
 }
 export type Input = Pick<Sheet, 'rows' | 'headers'> & { mapping?: Mapping }
 export function meaningful(value: string) {
-  const compact = value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
-  return !!compact && !/^(na|none|null|unknown|unspecified|not(applicable|available|provided|supplied|disclosed|known|given|specified|entered|reported|set)|missing|pending|tbd|0+)$/.test(compact)
+  const words = value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  const compact = words.replaceAll(' ', '')
+  if (!compact || /^(na|none|null|unknown|unspecified|missing|pending|tbd|0+|x+)$/.test(compact)) return false
+  // Status phrases may include a subject, timing, or an explanation.
+  if (/\b(not|awaiting|pending|missing|unknown|unavailable|requested|withheld|redacted|masked|unconfirmed|tbd|n a)\b/.test(words)) return false
+  return !/^(not(yet)?(onfile|applicable|available|provided|supplied|disclosed|known|given|specified|entered|reported|set)|awaiting.*)$/.test(compact)
+}
+
+function hasTin(value: string) {
+  // A masked display (including a visible suffix) is not a TIN commitment.
+  return meaningful(value) && !/^[\dx*#•●\s-]*[x*#•●][\d x*#•●-]*$/i.test(value)
 }
 
 // Use the same supplier keys and effective mapping as payment analysis.
@@ -161,7 +170,7 @@ export function supplierTins(input: Input) {
     const vendor = normalizeVendorKey(name && row[name] || '')
     const values = vendors.get(vendor) ?? new Set<string>()
     const value = tin && row[tin] || ''
-    if (meaningful(value)) values.add(value.replace(/[\s-]/g, ''))
+    if (hasTin(value)) values.add(value.replace(/[\s-]/g, ''))
     vendors.set(vendor, values)
   }
   return vendors
@@ -211,7 +220,7 @@ export function analyze(
         v.email ||= displayText(get('email').trim())
         v.w9 ||= /^(true|yes|y|1|on file|received)$/i.test(get('w9').trim())
         if (tins.get(key)!.size > 1) v.maskedTin = 'Conflicting TINs'
-        else if (v.maskedTin === 'Missing' && meaningful(get('tin'))) v.maskedTin = maskTin(get('tin'))
+        else if (v.maskedTin === 'Missing' && hasTin(get('tin'))) v.maskedTin = maskTin(get('tin'))
         v.entity ||= compact(get('entity'))
       }
       if (isPayment) {

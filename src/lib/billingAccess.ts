@@ -103,7 +103,10 @@ export async function businessKey(sheets: Source[]) {
   const anchor = names.size
     ? await datasetId(['payer-name', ...Array.from(names).sort()])
     : hasTaxId ? 'tax' : ''
-  let identity = anchor || await getDirectory()
+  // Free text alone cannot authenticate a replacement directory, even if
+  // an unfamiliar placeholder looks like a name. Keep the name as a constraint.
+  let identity = hasTaxId ? anchor : await getDirectory()
+  if (!hasTaxId && anchor) roles.push(anchor)
   if (roles.length) {
     const [digest, vendors, ...pins] = identity.split('.')
     identity = await datasetId(['business', digest, ...roles])
@@ -123,7 +126,18 @@ export async function businessKey(sheets: Source[]) {
     oldKey(legacyIds, legacyNames), oldKey(previousIds, previousNames),
   ]))
   if (hasTaxId) legacy.add(await datasetId(['business', 'tax', ...Array.from(priorRoles).sort()]))
+  if (!hasTaxId && anchor) legacy.add(ids.size
+    ? await datasetId(['business', anchor, ...Array.from(ids).sort()]) : anchor)
   legacy.delete(identity.split('.')[0])
+  // Before manual mappings were honored, failure to detect a vendor
+  // produced an exact-table identity plus an unmapped file digest.
+  const first = sheets[0]
+  if (first.mapping?.name && !detectMapping(first.headers).name && first.rows.length) {
+    const raw = sheets.map(s => [s.headers, s.rows])
+    const exact = await datasetId(['exact', ...raw])
+    const files = await Promise.all(raw.map(datasetId))
+    legacy.add([exact, ...files].join(':'))
+  }
   return [identity, ...legacy].join('~')
 }
 

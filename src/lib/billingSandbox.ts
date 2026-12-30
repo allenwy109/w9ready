@@ -57,7 +57,9 @@ export function prepareWorkspace(storage: Storage, workspace: string, project: s
   const [business, ...oldDigests] = identity.split('~')
   // Earlier payer rules are accepted only with the original dataset.
   const legacy = dataset && (bound === dataset || (bound?.split('/')[1] === dataset && oldDigests.includes(bound.split(/[.~\/]/)[0])))
-  if (bound && !legacy && !sameBusiness(bound.split('/')[0], business))
+  const exactUpgrade = oldDigests.some(candidate =>
+    candidate.includes(':') && bound === candidate.replace(':', '/'))
+  if (bound && !legacy && !exactUpgrade && !sameBusiness(bound.split('/')[0], business))
     throw Error('Different business. Activate a new workspace slot.')
   if (!isNew && !bound && workspace !== intended) throw Error('Business unknown on this browser. Activate a new workspace slot.')
   if (bound !== project && !confirm(!isNew && !bound

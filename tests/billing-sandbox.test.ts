@@ -298,14 +298,17 @@ test.each(['Payer Legal Name', 'Enterprise EIN'])('migrates pre-recognition %s o
   slot.check(first)
 })
 
-test.each(['Not Provided', 'Not supplied', 'Not disclosed'])('ignores placeholder payer %s', async payer => {
+test.each(['Not Provided', 'Not supplied', 'Not disclosed', 'Not on file', 'Not yet provided',
+  'Awaiting response', 'N/A', 'Unknown', '---', 'Details to follow'])('ignores placeholder payer %s', async payer => {
   const slot = singleSlot()
   const file = (vendor: string, TIN: string) => csvProject({
-    'Payer Name': payer, 'Payer ID': 'N/A', 'Vendor Name': vendor, TIN,
+    'Payer Name': payer, 'Payer ID': 'N/A', 'Vendor Name': vendor, TIN, 'Payment Amount': '123',
   })
   slot.open(await file('A', '123456789'))!()
+  slot.confirm.mockClear()
   const replacement = await file('B', '223456789')
   expect(() => slot.open(replacement)).toThrow('Different business')
+  expect(slot.confirm).not.toHaveBeenCalled()
 })
 
 test('Single rejects multiple subjects and conflicting IDs before activation', async () => {
@@ -335,7 +338,8 @@ test('equivalent tax headers match, but changing the payer or using an internal 
     expect(() => slot.open(other)).toThrow('Different business')
 })
 
-test.each([['Recipient', ''], ['Vendor Name', 'N/A']])('confirms a mapped %s TIN fill and pins it', async (name, initial) => {
+test.each([['Recipient', ''], ...['N/A', '000000000', 'Not on file', 'Awaiting W-9', 'XXX-XX-XXXX',
+  '***-**-1234', 'Pending verification'].map(value => ['Vendor Name', value])])('confirms a mapped %s TIN fill and pins it', async (name, initial) => {
   const headers = [name, 'TIN', 'Payment Amount']
   const mapping = { ...detectMapping(headers), name }
   const slot = singleSlot()
@@ -365,4 +369,37 @@ test('first fill cannot introduce two different TINs for one vendor', async () =
   const conflict = sheet('123456789', '223456789')
   expect(analyze(conflict)[0].tinStatus).toBe('Conflicting TINs')
   await expect(businessKey([conflict])).rejects.toThrow('Conflicting TINs')
+})
+
+test('d69aa5f Recipient fallback upgrades only the raw original, then pins the mapped TIN', async () => {
+  const headers = ['Recipient', 'TIN', 'Payment Amount']
+  const mapping = { ...detectMapping(headers), name: 'Recipient' }
+  const rows = [{ Recipient: 'Acme', TIN: '', 'Payment Amount': '700' }]
+  const raw = [headers, rows]
+  const parent = await datasetId(['exact', raw]) + '/' + await datasetId(raw)
+  const slot = singleSlot()
+  slot.open(parent)!()
+  slot.confirm.mockClear()
+  const store = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', {
+    getItem: (k: string) => store.get(k),
+    setItem: (k: string, v: string) => store.set(k, v),
+    removeItem: (k: string) => store.delete(k),
+  })
+  async function load(TIN: string) {
+    const clear = bindDataset([{ format: 'csv', headers, mapping, rows: [{ ...rows[0], TIN }] }])
+    await vi.waitFor(() => expect(getProject()).toBeTruthy())
+    const project = getProject()
+    clear()
+    return project
+  }
+  const filled = await load('123456789')
+  expect(() => slot.open(filled)).toThrow('Different business')
+  expect(slot.confirm).not.toHaveBeenCalled()
+  const original = await load('')
+  slot.open(original)!()
+  expect(slot.confirm).toHaveBeenCalledOnce()
+  slot.check(original)
+  slot.open(filled)!()
+  expect(() => slot.open(original)).toThrow('Different business')
 })
