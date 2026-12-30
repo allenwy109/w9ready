@@ -3,7 +3,7 @@ import {
   bindDataset, changeProject, datasetId, getAccess, getProject, publish, verifyForExport,
 } from '../src/lib/billingAccess'
 import {
-  checkWorkspace, hubClient, isBillingOrigin, pollOrder, takeBillingReturn,
+  checkWorkspace, hubClient, isBillingOrigin, pollOrder, prepareWorkspace, takeBillingReturn,
 } from '../src/lib/billingSandbox'
 
 const origin = 'https://billing-sandbox.aiotfy.com'
@@ -41,7 +41,7 @@ test('each paid export waits for a fresh check and fails closed on revocation', 
   expect(getAccess()).toBeNull()
 })
 
-test('a changed dataset cancels a pending export and cannot reopen the same slot', async () => {
+test('a changed dataset cancels a pending export and fails automatic verification', async () => {
   const project = await datasetId(['vendor', 'payments'])
   const changed = await datasetId(['vendor', 'new payments'])
   expect(project).toEqual(await datasetId(['vendor', 'payments']))
@@ -116,4 +116,40 @@ test('only the latest complete dataset can provide a session workspace key', asy
   expect(getProject()).toBe('')
   clear()
   expect(store.has(key)).toBe(false)
+})
+
+test('only new slots can create bindings and only explicit same-business updates can replace them', () => {
+  const records = new Map<string, string>()
+  const storage = {
+    getItem: (key: string) => records.get(key) ?? null,
+    setItem: (key: string, value: string) => records.set(key, value),
+  } as unknown as Storage
+  const confirm = vi.fn(() => true)
+  vi.stubGlobal('confirm', confirm)
+  const open = (project: string) => prepareWorkspace(storage, 'slot', project, false)
+  expect(() => open('first')).toThrow('new workspace slot')
+  expect(() => checkWorkspace(storage, 'slot', 'first')).toThrow()
+  expect(confirm).not.toHaveBeenCalled()
+
+  const activate = prepareWorkspace(storage, 'slot', 'first', true)
+  expect(records.size).toBe(0)
+  activate!()
+  expect(records.get('w9ready:workspace:slot')).toBe('first')
+  confirm.mockClear()
+  open('first')!()
+  expect(() => checkWorkspace(storage, 'slot', 'edited')).toThrow()
+  expect(confirm).not.toHaveBeenCalled()
+
+  confirm.mockReturnValueOnce(false)
+  expect(open('edited')).toBeNull()
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('same business'))
+  const update = open('edited')
+  expect(checkWorkspace(storage, 'slot', 'first').bound).toBe('first')
+  update!()
+  expect(checkWorkspace(storage, 'slot', 'edited').bound).toBe('edited')
+
+  const pending = open('latest')
+  records.clear()
+  expect(() => pending!()).toThrow('Workspace changed')
+  expect(records.size).toBe(0)
 })

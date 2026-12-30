@@ -28,11 +28,31 @@ export function hubClient(api: string, product: string, reset: () => void) {
   }
 }
 
-export function checkWorkspace(storage: Storage, workspace: string, project: string) {
+function readWorkspace(storage: Storage, workspace: string, project: string) {
   if (!project) throw Error('Load a complete dataset before opening a workspace.')
   const key = 'w9ready:workspace:' + workspace
   const bound = storage.getItem(key)
-  if (bound && bound !== project) {
+  return { key, bound }
+}
+
+// Only a user-initiated activation may create or update a binding.
+export function prepareWorkspace(storage: Storage, workspace: string, project: string, isNew: boolean) {
+  const {key, bound} = readWorkspace(storage, workspace, project)
+  if (isNew && bound !== null) throw Error('Workspace already used. Activate a new slot.')
+  if (!isNew && !bound) throw Error('Business unknown on this browser. Activate a new workspace slot.')
+  if (bound !== project && !confirm(isNew
+    ? 'Bind this slot to the current business? A different business requires a new slot.'
+    : 'Confirm this is the same business with updated data. For a different business, cancel and activate a new slot.')) return null
+
+  return () => {
+    if (storage.getItem(key) !== bound) throw Error('Workspace changed. Choose a workspace again.')
+    if (bound !== project) storage.setItem(key, project)
+  }
+}
+
+export function checkWorkspace(storage: Storage, workspace: string, project: string) {
+  const {key, bound} = readWorkspace(storage, workspace, project)
+  if (!bound || bound !== project) {
     throw Error('This workspace belongs to another dataset. Choose another workspace or purchase a new slot.')
   }
   return { key, bound }
