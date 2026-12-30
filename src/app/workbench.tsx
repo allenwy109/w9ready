@@ -1,6 +1,6 @@
 'use client'
-import {useAccess} from "../app/BillingAccount";
-import { useEffect, useMemo, useState, useRef } from 'react'
+import { changeProject, datasetId, useAccess, verifyForExport } from '../lib/billingAccess'
+import { useEffect, useLayoutEffect, useMemo, useState, useRef } from 'react'
 import {
   ArrowDownToLine,
   Users,
@@ -47,7 +47,7 @@ import {
 import { directoryCsv, paymentsCsv } from '../lib/sampleData'
 import { Email } from './copy'
 
-type Source = Sheet & { file: string; mapping: Mapping; sample?: boolean }
+type Source = Sheet & { file: string; mapping: Mapping; sample?: boolean; fingerprint?: string }
 const icons = [
   CheckCircle2,
   FileQuestion,
@@ -144,7 +144,7 @@ function sourceOf(sheet: Sheet, file: string): Source {
   return { ...sheet, file, mapping: detectMapping(sheet.headers) }
 }
 export default function Workbench() {
-  const access=useAccess();
+  const access = useAccess()
 
   const [files, setFiles] = useState<Record<number, Source>>({})
   const [single, setSingle] = useState(false)
@@ -158,6 +158,16 @@ export default function Workbench() {
   const generation = useRef(0)
   const pending = useRef([0, 0, 0])
   const indices = single ? [2] : [0, 1]
+  const project = single ? files[2]?.fingerprint :
+    files[0]?.fingerprint && files[1]?.fingerprint ?
+      files[0].fingerprint + ':' + files[1].fingerprint : ''
+  const [chooseWorkspace, setChooseWorkspace] = useState(false)
+  useLayoutEffect(() => {
+    if (changeProject(project || '')) setChooseWorkspace(true)
+    else if (access) setChooseWorkspace(false)
+  }, [project, access])
+  useLayoutEffect(() => () => { changeProject('') }, [])
+
   function clear() {
     generation.current++
     setFiles({})
@@ -199,6 +209,8 @@ export default function Workbench() {
         parseSpreadsheetFile(file.name, await file.arrayBuffer()),
         file.name,
       )
+      if (process.env.NEXT_PUBLIC_BILLING_SANDBOX)
+        source.fingerprint = await datasetId([source.headers, source.rows])
       if (token === generation.current && request === pending.current[i])
         setFiles((prev) => ({ ...(prev[0]?.sample ? {} : prev), [i]: source }))
     } catch {
@@ -276,7 +288,11 @@ export default function Workbench() {
   const { status, mail } = exportPlan(rows,FREE_EXPORT_LIMIT,!!access)
   const [confirmation, setConfirmation] = useState('')
   useEffect(() => setConfirmation(''), [results, query, filter])
-  function downloadCsv(kind: 'status' | 'mail') {
+  async function downloadCsv(kind: 'status' | 'mail') {
+    if (access && !(await verifyForExport(access))) {
+      setConfirmation('Download stopped. Verify your purchase and workspace before exporting.')
+      return
+    }
     const report = kind === 'status'
     const { included, total, omitted } = report ? status : mail
     const name = 'w9-' + kind
@@ -289,7 +305,10 @@ export default function Workbench() {
   const loaded = Object.keys(files).length > 0
   return (
     <>
-      {access&&<div role="status" style={{padding:12,background:"#e8f7ee",color:"#153e29"}}>Sandbox · {access.sku} active · all filtered rows · {access.sku==="accountant"?"multiple clients":"one business"}</div>}
+      {process.env.NEXT_PUBLIC_BILLING_SANDBOX && chooseWorkspace && !access && (
+        <p role="alert">Dataset changed. <a href="#billing-account">Choose or activate another workspace</a> for full exports. If all slots are used, you’ll need another purchase.</p>
+      )}
+      {process.env.NEXT_PUBLIC_BILLING_SANDBOX && access && <div role="status" style={{padding:12,background:"#e8f7ee",color:"#153e29"}}>Sandbox · {access.sku} active · all filtered rows · {access.sku==="accountant"?"multiple clients":"one business"}</div>}
       <section className="panel import">
         <div className="bar">
           <h2>
@@ -558,7 +577,7 @@ export default function Workbench() {
           <small>
             Exports use the current filters. Free exports include up to{' '}
             {FREE_EXPORT_LIMIT} vendors per file. Individual email copies are
-            always free.
+            always free. Paid plans · One-time payment · 12 months of access
           </small>
           {status.omitted > 0 && (
             <p>
