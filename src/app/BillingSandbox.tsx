@@ -111,6 +111,10 @@ export default function BillingAccount({product, origin}: {product:string; origi
   if (!host || !isBillingOrigin(api)) return null
 
   function finishCheckout(key: string, state: string) {
+    if (state === 'suspended') {
+      setNotice('Payment suspended. Contact support before retrying.')
+      return true
+    }
     if (!['paid', 'expired', 'failed', 'refunded'].includes(state)) return false
     sessionStorage.removeItem(key)
     setNotice(state === 'paid' ? 'Payment received. Verify your email to see purchases.' : 'Checkout expired. Try again.')

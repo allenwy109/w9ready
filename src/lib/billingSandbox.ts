@@ -54,9 +54,9 @@ export function prepareWorkspace(storage: Storage, workspace: string, project: s
   const {key, bound} = readWorkspace(storage, workspace, project)
   if (isNew && bound !== null) throw Error('Workspace already used. Activate a new slot.')
   const [identity, dataset] = project.split('/')
-  const [business, oldDigest] = identity.split('~')
-  // An exact file match also migrates bindings made with a placeholder payer ID.
-  const legacy = dataset && (bound === dataset || (oldDigest && bound === oldDigest + '/' + dataset))
+  const [business, ...oldDigests] = identity.split('~')
+  // Earlier payer rules are accepted only with the original dataset.
+  const legacy = dataset && (bound === dataset || (bound?.split('/')[1] === dataset && oldDigests.includes(bound.split(/[.~\/]/)[0])))
   if (bound && !legacy && !sameBusiness(bound.split('/')[0], business))
     throw Error('Different business. Activate a new workspace slot.')
   if (!isNew && !bound && workspace !== intended) throw Error('Business unknown on this browser. Activate a new workspace slot.')

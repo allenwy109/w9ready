@@ -41,37 +41,76 @@ export function useAccess(files: Record<number, Source>, single: boolean) {
   return access && { ...access, verify: () => verifyForExport(access) }
 }
 
-// Prefer an explicit payer identity. Vendor exports often omit it, so lock
-// the complete canonical directory in that case, ignoring amounts/status.
+function meaningful(value: string) {
+  const compact = value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  return compact && !/^(na|none|null|unknown|unspecified|notapplicable|notavailable|missing|tbd|0+)$/.test(compact)
+}
+
 export async function businessKey(sheets: Source[]) {
-  const payerIds = new Set<string>()
-  const oldIds = new Set<string>()
-  const payerNames = new Set<string>()
+  const ids = new Set<string>()
+  const names = new Set<string>()
+  const legacyIds = new Set<string>()
+  const legacyNames = new Set<string>()
+  const previousIds = new Set<string>()
+  const previousNames = new Set<string>()
+  let hasTaxId = false
   for (const { headers, rows } of sheets) {
-    for (const h of headers.filter(h => /^(payer|business|enterprise)(legalname|name)?$/i.test(h.replace(/[\s_-]/g, '')))) {
-      for (const row of rows) {
-        const name = normalizeVendorKey(row[h] || '')
-        if (name) payerNames.add(name)
+    for (const h of headers) {
+      const role = h.replace(/[\s_-]/g, '').toLowerCase()
+      if (/^(payer|business|enterprise)(legalname|name)?$/.test(role)) {
+        for (const row of rows) {
+          const name = normalizeVendorKey(row[h] || '')
+          if (!name) continue
+          previousNames.add(name)
+          if (!role.endsWith('legalname')) legacyNames.add(name)
+          if (meaningful(name)) names.add(name)
+        }
       }
-    }
-    for (const h of headers.filter(h => /^(payer|business|company|enterprise)(ein|tin|taxid|id)$/i.test(h.replace(/[\s_-]/g, '')))) {
+      if (!/^(payer|business|company|enterprise)(ein|tin|taxid|id)$/.test(role)) continue
       for (const row of rows) {
         const id = row[h]?.replace(/[\s-]/g, '').toLowerCase()
-        if (id) oldIds.add(id)
-        // Only a formatted tax identifier can supersede the payer name.
-        if (id && /^\d{9}$/.test(id) && !/^(\d)\1{8}$/.test(id)) payerIds.add(id)
+        if (!id) continue
+        if (!role.startsWith('enterprise')) legacyIds.add(id)
+        const taxFormat = /^\d{9}$/.test(id) && !/^(\d)\1{8}$/.test(id)
+        if (taxFormat) previousIds.add(id)
+        if (!meaningful(id) || /^(\d)\1{8}$/.test(id)) continue
+        ids.add(JSON.stringify([role, id]))
+        if (taxFormat && /(ein|tin|taxid)$/.test(role)) hasTaxId = true
       }
     }
   }
-  const key = await enterpriseKey(sheets, payerIds, payerNames)
-  if (oldIds.size === payerIds.size) return key
-  // Keep the superseded ID digest only for exact local file migration.
-  return key + '~' + await datasetId(['payer', ...Array.from(oldIds).sort()])
+
+  // Internal numbers constrain a match but need a payer name or directory.
+  let directory: Promise<string> | undefined
+  const getDirectory = () => directory ??= directoryKey(sheets)
+  const roles = Array.from(ids).sort()
+  const anchor = hasTaxId ? 'tax' : names.size
+    ? await datasetId(['payer-name', ...Array.from(names).sort()])
+    : ''
+  let identity = anchor || await getDirectory()
+  if (roles.length) {
+    const [digest, vendors, ...pins] = identity.split('.')
+    identity = await datasetId(['business', digest, ...roles])
+    if (vendors) {
+      const scopedNames = await datasetId(['names', vendors, ...roles])
+      identity = [identity, scopedNames, ...pins].join('.')
+    }
+  }
+
+  // Reconstruct both earlier algorithms for exact-file upgrades only.
+  async function oldKey(numbers: Set<string>, labels: Set<string>) {
+    if (numbers.size) return datasetId(['payer', ...Array.from(numbers).sort()])
+    if (labels.size) return datasetId(['payer-name', ...Array.from(labels).sort()])
+    return (await getDirectory()).split('.')[0]
+  }
+  const legacy = new Set(await Promise.all([
+    oldKey(legacyIds, legacyNames), oldKey(previousIds, previousNames),
+  ]))
+  legacy.delete(identity.split('.')[0])
+  return [identity, ...legacy].join('~')
 }
 
-async function enterpriseKey(sheets: Source[], payerIds: Set<string>, payerNames: Set<string>) {
-  if (payerIds.size) return datasetId(['payer', ...Array.from(payerIds).sort()])
-  if (payerNames.size) return datasetId(['payer-name', ...Array.from(payerNames).sort()])
+async function directoryKey(sheets: Source[]) {
   const directory = sheets[0]
   const { name, tin } = detectMapping(directory.headers)
   const vendors = new Map<string, Set<string>>()
@@ -90,7 +129,8 @@ async function enterpriseKey(sheets: Source[], payerIds: Set<string>, payerNames
   const directoryKey = await datasetId(['names', ...names])
   const pins = await Promise.all(names.map(n => {
     const values = vendors.get(n)!
-    return values.size === 1 && values.has('') ? '' : datasetId([n, ...Array.from(values).sort()])
+    values.delete('')
+    return !values.size ? '' : datasetId([n, ...Array.from(values).sort()])
   }))
   return [digest, directoryKey, ...pins].join('.')
 }

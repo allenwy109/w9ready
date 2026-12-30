@@ -249,3 +249,49 @@ test('a locally retained placeholder binding can migrate only with its original 
   slot.check(original)
   expect(() => slot.open(other)).toThrow('Different business')
 })
+
+test.each([
+  ['column swap', { 'Payer ID': '123456789', 'Payer EIN': '987654321' }, { 'Payer ID': '987654321', 'Payer EIN': '123456789' }],
+  ['shared Enterprise ID', { 'Enterprise ID': '123456789' }, { 'Enterprise ID': '123456789' }],
+  ['placeholder name and ID', { 'Payer Name': 'N/A', 'Payer ID': 'N/A' }, { 'Payer Name': 'N/A', 'Payer ID': 'N/A' }],
+  ['changed internal ID', { 'Payer ID': 'abc' }, { 'Payer ID': 'def', 'Payer Name': 'Alpha' }],
+] as const)('rejects %s before confirmation', async (_, a, b) => {
+  const slot = singleSlot()
+  const first = await csvProject({ 'Payer Name': 'Alpha', ...a, 'Vendor Name': 'Acme', TIN: '234567890' })
+  const next = await csvProject({ 'Payer Name': 'Beta', ...b, 'Vendor Name': 'Other', TIN: '345678901' })
+  slot.open(first)!()
+  slot.confirm.mockClear()
+  expect(() => slot.open(next)).toThrow('Different business')
+  expect(slot.confirm).not.toHaveBeenCalled()
+  slot.check(first)
+})
+
+test('Single accepts the same TIN filled across repeated Acme payments', async () => {
+  const slot = singleSlot()
+  const file = async (a: string, b: string) => {
+    const headers = ['Vendor Name', 'TIN', 'Payment Amount']
+    const rows = [a, b].map(TIN => ({ 'Vendor Name': 'Acme', TIN, 'Payment Amount': '700' }))
+    return await businessKey([{ format: 'csv', headers, rows }]) + '/' + await datasetId([headers, rows])
+  }
+  const first = await file('123456789', '')
+  const filled = await file('123456789', '12-3456789')
+  slot.open(first)!()
+  slot.confirm.mockReturnValueOnce(false)
+  expect(slot.open(filled)).toBeNull()
+  slot.check(first)
+  slot.open(filled)!()
+  slot.check(filled)
+  for (const next of [await file('', ''), await file('223456789', '223456789'), await file('123456789', '223456789')])
+    expect(() => slot.open(next)).toThrow('Different business')
+})
+
+test.each(['Payer Legal Name', 'Enterprise EIN'])('migrates pre-recognition %s only with original files', async header => {
+  const slot = singleSlot()
+  const row = { [header]: header.includes('EIN') ? '123456789' : 'Alpha', 'Vendor Name': 'Acme', TIN: '234567890' }
+  const first = await csvProject(row)
+  const changed = await csvProject({ ...row, TIN: '345678901' })
+  slot.open(await datasetId(['directory', '["acme","234567890"]']) + '/' + first.split('/')[1])!()
+  expect(() => slot.open(changed)).toThrow('Different business')
+  slot.open(first)!()
+  slot.check(first)
+})
