@@ -1,7 +1,7 @@
 "use client";
 import {useEffect, useMemo, useRef, useState} from "react";
 import {getAccess, getProject, publish} from "../lib/billingAccess";
-import {checkWorkspace, hubClient, isBillingOrigin, pollOrder, prepareWorkspace, takeBillingReturn} from "../lib/billingSandbox";
+import {businessWorkspace, checkWorkspace, hubClient, isBillingOrigin, pollOrder, prepareWorkspace, takeBillingReturn} from "../lib/billingSandbox";
 
 const plans: [string,number,string,number][]=[["single",1900,"Single Business · full CSV exports",1],["accountant",3900,"Accountant · multi-client CSV exports",0]];
 type Order = { workspace_ids:string[];
@@ -56,12 +56,13 @@ export default function BillingAccount({product, origin}: {product:string; origi
   }, [api, origin, product, call, lastCheckout])
 
   async function openOrder(o: Order, existing?: string) {
-    const workspace = existing ?? crypto.randomUUID()
     const plan = plans.find(([sku]) => sku === o.sku)
     if (!plan) throw Error('Unknown plan.')
     const project = plan[3] ? getProject() : null
+    const intended = project === null ? crypto.randomUUID() : await businessWorkspace(o.id, project)
+    const workspace = existing ?? intended
     const commitBinding = project === null ? undefined
-      : prepareWorkspace(localStorage, workspace, project, existing === undefined)
+      : prepareWorkspace(localStorage, workspace, project, existing === undefined && !o.workspace_ids.includes(workspace), intended)
     if (commitBinding === null) return
     const args = {token, id: o.id, sku: o.sku, workspace}
     async function verify(commit?: () => void) {

@@ -1,3 +1,4 @@
+import { workspaceId } from "./workspaceId";
 export function isBillingOrigin(api: string | undefined): api is string {
   return api === 'https://billing-sandbox.aiotfy.com'
 }
@@ -35,12 +36,22 @@ function readWorkspace(storage: Storage, workspace: string, project: string) {
   return { key, bound }
 }
 
+export function businessWorkspace(order: string, project: string) {
+  return workspaceId(order, project.split('/')[0])
+}
+
 // Only a user-initiated activation may create or update a binding.
-export function prepareWorkspace(storage: Storage, workspace: string, project: string, isNew: boolean) {
+export function prepareWorkspace(storage: Storage, workspace: string, project: string, isNew: boolean, intended?: string) {
   const {key, bound} = readWorkspace(storage, workspace, project)
   if (isNew && bound !== null) throw Error('Workspace already used. Activate a new slot.')
-  if (!isNew && !bound) throw Error('Business unknown on this browser. Activate a new workspace slot.')
-  if (bound !== project && !confirm(isNew
+  const [business, dataset] = project.split('/')
+  const legacy = bound && !bound.includes('/') && bound === dataset
+  if (bound && !legacy && bound.split('/')[0] !== business)
+    throw Error('Different business. Activate a new workspace slot.')
+  if (!isNew && !bound && workspace !== intended) throw Error('Business unknown on this browser. Activate a new workspace slot.')
+  if (bound !== project && !confirm(!isNew && !bound
+    ? 'Relink this browser to the matching business workspace?'
+    : isNew
     ? 'Bind this slot to the current business? A different business requires a new slot.'
     : 'Confirm this is the same business with updated data. For a different business, cancel and activate a new slot.')) return null
 

@@ -1,9 +1,9 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import {
-  bindDataset, changeProject, datasetId, getAccess, getProject, publish, verifyForExport,
+  businessKey, bindDataset, changeProject, datasetId, getAccess, getProject, publish, verifyForExport,
 } from '../src/lib/billingAccess'
 import {
-  checkWorkspace, hubClient, isBillingOrigin, pollOrder, prepareWorkspace, takeBillingReturn,
+  businessWorkspace, checkWorkspace, hubClient, isBillingOrigin, pollOrder, prepareWorkspace, takeBillingReturn,
 } from '../src/lib/billingSandbox'
 
 const origin = 'https://billing-sandbox.aiotfy.com'
@@ -108,7 +108,7 @@ test('only the latest complete dataset can provide a session workspace key', asy
   const stale = bindDataset([payments])
   stale()
   const clear = bindDataset([directory, payments])
-  const expected = (await datasetId([directory.headers, directory.rows])) + ':' +
+  const expected = await businessKey([directory, payments]) + '/' + (await datasetId([directory.headers, directory.rows])) + ':' +
     (await datasetId([payments.headers, payments.rows]))
   await vi.waitFor(() => expect(getProject()).toBe(expected))
   expect(store.get(key)).toBe(expected)
@@ -118,7 +118,7 @@ test('only the latest complete dataset can provide a session workspace key', asy
   expect(store.has(key)).toBe(false)
 })
 
-test('only new slots can create bindings and only explicit same-business updates can replace them', () => {
+test('only new slots can create bindings and only explicit same-business updates can replace them', async () => {
   const records = new Map<string, string>()
   const storage = {
     getItem: (key: string) => records.get(key) ?? null,
@@ -127,29 +127,45 @@ test('only new slots can create bindings and only explicit same-business updates
   const confirm = vi.fn(() => true)
   vi.stubGlobal('confirm', confirm)
   const open = (project: string) => prepareWorkspace(storage, 'slot', project, false)
-  expect(() => open('first')).toThrow('new workspace slot')
-  expect(() => checkWorkspace(storage, 'slot', 'first')).toThrow()
+  expect(() => open('company/first')).toThrow('new workspace slot')
+  expect(() => checkWorkspace(storage, 'slot', 'company/first')).toThrow()
   expect(confirm).not.toHaveBeenCalled()
 
-  const activate = prepareWorkspace(storage, 'slot', 'first', true)
+  const activate = prepareWorkspace(storage, 'slot', 'company/first', true)
   expect(records.size).toBe(0)
   activate!()
-  expect(records.get('w9ready:workspace:slot')).toBe('first')
+  expect(records.get('w9ready:workspace:slot')).toBe('company/first')
   confirm.mockClear()
-  open('first')!()
-  expect(() => checkWorkspace(storage, 'slot', 'edited')).toThrow()
+  open('company/first')!()
+  expect(() => checkWorkspace(storage, 'slot', 'company/edited')).toThrow()
   expect(confirm).not.toHaveBeenCalled()
 
   confirm.mockReturnValueOnce(false)
-  expect(open('edited')).toBeNull()
+  expect(open('company/edited')).toBeNull()
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining('same business'))
-  const update = open('edited')
-  expect(checkWorkspace(storage, 'slot', 'first').bound).toBe('first')
+  const update = open('company/edited')
+  expect(checkWorkspace(storage, 'slot', 'company/first').bound).toBe('company/first')
   update!()
-  expect(checkWorkspace(storage, 'slot', 'edited').bound).toBe('edited')
+  expect(checkWorkspace(storage, 'slot', 'company/edited').bound).toBe('company/edited')
 
-  const pending = open('latest')
+  expect(() => open('another/edited')).toThrow('Different business')
+  const pending = open('company/latest')
   records.clear()
   expect(() => pending!()).toThrow('Workspace changed')
+  const id = await businessWorkspace('order', 'company/first')
+  const reclaim = async (data: string) => prepareWorkspace(storage, id, data, false, await businessWorkspace('order', data))
+  await expect(reclaim('other/first')).rejects.toThrow()
+  const commit = await reclaim('company/latest')
+  commit!()
+  checkWorkspace(storage, id, 'company/latest')
+  records.clear()
   expect(records.size).toBe(0)
+})
+
+test('payer identity survives payment edits but changes with the payer EIN', async () => {
+  const key = (ein: string, amount: string) => businessKey([{
+    format: 'csv', headers: ['Payer EIN', 'amount'], rows: [{ 'Payer EIN': ein, amount }],
+  }])
+  expect(await key('12-3456789', '1')).toBe(await key('123456789', '2'))
+  expect(await key('12-3456789', '1')).not.toBe(await key('223456789', '1'))
 })

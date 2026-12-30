@@ -1,3 +1,4 @@
+import { detectMapping, normalizeVendorKey } from './rules'
 import { useLayoutEffect, useSyncExternalStore } from 'react'
 import type { Sheet } from './spreadsheet'
 
@@ -40,6 +41,37 @@ export function useAccess(files: Record<number, Source>, single: boolean) {
   return access && { ...access, verify: () => verifyForExport(access) }
 }
 
+// Prefer an explicit payer identity. Vendor exports often omit it, so lock
+// the complete canonical directory in that case, ignoring amounts/status.
+export async function businessKey(sheets: Source[]) {
+  const payerIds = new Set<string>()
+  const payerNames = new Set<string>()
+  for (const { headers, rows } of sheets) {
+    for (const h of headers.filter(h => /^(payer|business|enterprise)(name)?$/i.test(h.replace(/[\s_-]/g, '')))) {
+      for (const row of rows) {
+        const name = normalizeVendorKey(row[h] || '')
+        if (name) payerNames.add(name)
+      }
+    }
+    for (const h of headers.filter(h => /^(payer|business|company)(ein|tin|taxid|id)$/i.test(h.replace(/[\s_-]/g, '')))) {
+      for (const row of rows) {
+        const id = row[h]?.replace(/[\s-]/g, '').toLowerCase()
+        if (id) payerIds.add(id)
+      }
+    }
+  }
+  if (payerIds.size) return datasetId(['payer', ...Array.from(payerIds).sort()])
+  if (payerNames.size) return datasetId(['payer-name', ...Array.from(payerNames).sort()])
+  const directory = sheets[0]
+  const { name, tin } = detectMapping(directory.headers)
+  const keys = directory.rows.map(row => JSON.stringify([
+    normalizeVendorKey(row[name] || ''), (row[tin] || '').replace(/[\s-]/g, ''),
+  ]))
+  if (!name || directory.rows.some(row => !row[name]?.trim()))
+    return datasetId(['exact', ...sheets.map(s => [s.headers, s.rows])])
+  return datasetId(['directory', ...Array.from(new Set(keys)).sort()])
+}
+
 export function bindDataset(sheets: (Source | undefined)[]) {
   let cancelled = false
   function clear() {
@@ -48,11 +80,10 @@ export function bindDataset(sheets: (Source | undefined)[]) {
   }
   clear()
   if (sheets.every((sheet): sheet is Source => !!sheet && !sheet.sample)) {
-    // Preserve existing workspace IDs, including directory/payment ordering.
-    Promise.all(sheets.map(sheet => datasetId([sheet.headers, sheet.rows])))
+    Promise.all([businessKey(sheets), ...sheets.map(sheet => datasetId([sheet.headers, sheet.rows]))])
       .then(ids => {
         if (cancelled) return
-        const next = ids.join(':')
+        const next = ids[0] + '/' + ids.slice(1).join(':')
         sessionStorage.setItem(projectKey, next)
         changeProject(next)
       })

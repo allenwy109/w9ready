@@ -23,8 +23,15 @@ export default function Page() {
       <p>
         Original cells, including tax IDs, are held in tab memory for column
         mapping. W9Ready never collects, logs, or uploads user files, vendor
-        lists, TINs, or form contents. There is no account, AI service or
-        browser database.
+        lists, TINs, or form contents.
+      </p>
+      <h2>Sandbox purchases</h2>
+      <p>
+        For a Single Business purchase, your browser keeps hashes of the
+        business and dataset until you clear site data. Billing receives a
+        workspace ID derived by hashing the order and business identity.
+        To restore access, use the same payer identifier. Without one, use
+        the original vendor directory or reload the original files.
       </p>
       <h2>Site analytics</h2>
       <p>
