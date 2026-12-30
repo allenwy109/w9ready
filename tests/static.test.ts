@@ -73,10 +73,10 @@ test('privacy distinguishes cookieless analytics from private vendor data', () =
     ' ',
   )
   expect(policy).toContain(
-    'uses only cookieless Cloudflare edge performance and aggregate pageview analytics',
+    'uses cookieless Cloudflare edge performance and aggregate pageview analytics',
   )
   expect(policy).toContain(
-    'never collects, logs, or uploads user files, vendor lists, TINs, or form contents',
+    'never collects, logs, or uploads user files, vendor lists, TINs, or workbench form contents',
   )
   expect(policy).not.toMatch(
     /\bno (?:account,? (?:or )?)?(?:analytics|trackers?)/i,

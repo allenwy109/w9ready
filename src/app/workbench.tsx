@@ -156,12 +156,17 @@ export default function Workbench() {
   const generation = useRef(0)
   const pending = useRef([0, 0, 0])
   const indices = single ? [2] : [0, 1]
+  const [review, setReview] = useState('all')
+  function resetFilters() {
+    select('')
+    search('')
+    setReview('all')
+  }
   function clear() {
     generation.current++
     setFiles({})
     warn('')
-    select('')
-    search('')
+    resetFilters()
     preview(undefined)
   }
   async function sample() { hqEvent('sample');
@@ -170,7 +175,8 @@ export default function Workbench() {
     setPreset('600')
     const token = generation.current
     const { parseSpreadsheetFile: parse } = await import('../lib/spreadsheet')
-    if (token === generation.current)
+    if (token === generation.current) {
+      resetFilters()
       setFiles({
         0: {
           ...sourceOf(parse('vendors.csv', directoryCsv), 'Sample vendors.csv'),
@@ -184,21 +190,23 @@ export default function Workbench() {
           sample: true,
         },
       })
+    }
   }
-  async function load(i: number, file: File) { hqEvent('import');
+  async function load(i: number, file: File) {
     const token = generation.current,
       request = ++pending.current[i]
     warn('')
-    select('')
-    search('')
     try {
       const { parseSpreadsheetFile } = await import('../lib/spreadsheet')
       const source = sourceOf(
         parseSpreadsheetFile(file.name, await file.arrayBuffer()),
         file.name,
       )
-      if (token === generation.current && request === pending.current[i])
+      if (token === generation.current && request === pending.current[i]) {
+        resetFilters()
+        hqEvent('import')
         setFiles((prev) => ({ ...(prev[0]?.sample ? {} : prev), [i]: source }))
+      }
     } catch {
       if (token === generation.current && request === pending.current[i])
         warn(
@@ -264,7 +272,6 @@ export default function Workbench() {
       }
     }
   }, [files, single, custom, preset])
-  const [review, setReview] = useState('all')
   const rows = results.filter(
     (v) =>
       (review==='all'||(review==='duplicate'&&v.duplicateWarning)||(review==='missing'&&v.missingItems.length>0)||(review==='follow'&&followUp(v))) &&
