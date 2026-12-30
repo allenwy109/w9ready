@@ -153,13 +153,17 @@ export function meaningful(value: string) {
   const compact = words.replaceAll(' ', '')
   if (!compact || /^(na|none|null|unknown|unspecified|missing|pending|tbd|0+|x+)$/.test(compact)) return false
   // Status phrases may include a subject, timing, or an explanation.
-  if (/\b(not|awaiting|pending|missing|unknown|unavailable|requested|withheld|redacted|masked|unconfirmed|tbd|n a)\b/.test(words)) return false
+  if (/\b(awaiting|pending|missing|unknown|unavailable|requested|withheld|redacted|masked|unconfirmed|tbd|n a)\b/.test(words)) return false
   return !/^(not(yet)?(onfile|applicable|available|provided|supplied|disclosed|known|given|specified|entered|reported|set)|awaiting.*)$/.test(compact)
 }
 
 function hasTin(value: string) {
   // A masked display (including a visible suffix) is not a TIN commitment.
-  return meaningful(value) && !/^[\dx*#•●\s-]*[x*#•●][\d x*#•●-]*$/i.test(value)
+  if (!meaningful(value)) return false
+  const text = value.normalize('NFKC').trim()
+  if (/^(applied|waiting)\s+for(?:\s+(?:w[\s\p{Pd}]*9|tin|ssn|ein))?$/iu.test(text)) return false
+  const number = text.replace(/\s*\((?:ssn|ein|tin|itin)\)$/i, '').replace(/[\s\p{Pd}]/gu, '')
+  return !(/^[\dx*#•●]+$/i.test(number) && /[x*#•●]/i.test(number))
 }
 
 // Use the same supplier keys and effective mapping as payment analysis.

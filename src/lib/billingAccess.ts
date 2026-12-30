@@ -126,6 +126,16 @@ export async function businessKey(sheets: Source[]) {
     oldKey(legacyIds, legacyNames), oldKey(previousIds, previousNames),
   ]))
   if (hasTaxId) legacy.add(await datasetId(['business', 'tax', ...Array.from(priorRoles).sort()]))
+  // 82519158 retained some status labels in its name + normalized ID digest.
+  // prepareWorkspace requires the original file digests for this candidate.
+  const parentNames = Array.from(previousNames).filter(name => {
+    const compact = name.replace(/[^\p{L}\p{N}]/gu, '')
+    return compact && !/^(na|none|null|unknown|unspecified|not(applicable|available|provided|supplied|disclosed|known|given|specified|entered|reported|set)|missing|pending|tbd|0+)$/.test(compact)
+  })
+  if (hasTaxId && parentNames.length === 1) {
+    const parentAnchor = await datasetId(['payer-name', ...parentNames])
+    legacy.add(await datasetId(['business', parentAnchor, ...roles]))
+  }
   if (!hasTaxId && anchor) legacy.add(ids.size
     ? await datasetId(['business', anchor, ...Array.from(ids).sort()]) : anchor)
   legacy.delete(identity.split('.')[0])

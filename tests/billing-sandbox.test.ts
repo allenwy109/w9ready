@@ -403,3 +403,56 @@ test('d69aa5f Recipient fallback upgrades only the raw original, then pins the m
   slot.open(filled)!()
   expect(() => slot.open(original)).toThrow('Different business')
 })
+
+test('Single distinguishes Not Just Coffee LLC from Not Just Tea LLC before confirmation', async () => {
+  const slot = singleSlot()
+  const file = (name: string) => csvProject({
+    'Payer Name': name, 'Payer ID': 'N/A', 'Vendor Name': 'Acme', TIN: '234567890', 'Payment Amount': '700',
+  })
+  slot.open(await file('Not Just Coffee LLC'))!()
+  slot.confirm.mockClear()
+  const tea = await file('Not Just Tea LLC')
+  expect(() => slot.open(tea)).toThrow('Different business')
+  expect(slot.confirm).not.toHaveBeenCalled()
+})
+
+test.each(['Applied For', 'Waiting for W-9', 'XXX-XX-1234 (SSN)', '•••‑••‑1234'])
+('confirms one fill for %s with blank or absent payer columns and pins the TIN', async initial => {
+  for (const withPayer of [true, false]) {
+    const slot = singleSlot()
+    const file = (TIN: string) => csvProject({
+      ...withPayer ? { 'Payer Name': '', 'Payer ID': 'N/A' } : {},
+      'Vendor Name': 'Acme', TIN, 'Payment Amount': '700',
+    })
+    slot.open(await file(initial))!()
+    slot.confirm.mockClear()
+    const filled = await file('234567890')
+    slot.open(filled)!()
+    slot.check(filled)
+    for (const next of [await file(''), await file('345678901'), await file(initial)])
+      expect(() => slot.open(next)).toThrow('Different business')
+    expect(slot.confirm).toHaveBeenCalledOnce()
+  }
+})
+
+test.each(['Not on file', 'Not yet provided', 'Not Just Coffee LLC', 'Alpha'])
+('reopens 82519158 name and EIN for %s', async name => {
+  const slot = singleSlot()
+  const file = (amount: string) => csvProject({
+    'Payer Name': name, 'Payer EIN': '123456789', 'Vendor Name': 'Acme', TIN: '234567890', 'Payment Amount': amount,
+  })
+  const original = await file('700')
+  const anchor = await datasetId(['payer-name', name.toLowerCase()])
+  const parent = await datasetId(['business', anchor, JSON.stringify(['payerein', '123456789'])])
+  slot.open(parent + '/' + original.split('/')[1])!()
+  slot.confirm.mockClear()
+  if (name === 'Not on file' || name === 'Not yet provided') {
+    const changed = await file('701')
+    expect(() => slot.open(changed)).toThrow('Different business')
+    expect(slot.confirm).not.toHaveBeenCalled()
+  }
+  slot.open(original)!()
+  slot.check(original)
+  slot.open(original)!()
+  expect(slot.confirm).toHaveBeenCalledOnce()
+})
