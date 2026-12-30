@@ -1,6 +1,11 @@
 "use client"
 
 import { lazy, Suspense } from 'react'
+import { useAccess as useSandboxAccess } from '../lib/billingAccess'
+
+export const useAccess = process.env.NEXT_PUBLIC_BILLING_SANDBOX
+  ? useSandboxAccess
+  : () => null
 
 const Sandbox = process.env.NEXT_PUBLIC_BILLING_SANDBOX
   ? lazy(() => import('./BillingSandbox'))

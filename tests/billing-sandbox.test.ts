@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import {
-  changeProject, datasetId, getAccess, publish, verifyForExport,
+  bindDataset, changeProject, datasetId, getAccess, getProject, publish, verifyForExport,
 } from '../src/lib/billingAccess'
 import {
   checkWorkspace, hubClient, isBillingOrigin, pollOrder, takeBillingReturn,
@@ -90,4 +90,30 @@ test('401 resets the session and discards stale purchase history', async () => {
   expect(reset).toHaveBeenCalledOnce()
   finish(Response.json({ sandbox: true, orders: [] }))
   await expect(history).rejects.toThrow('Invalid billing response')
+})
+
+test('only the latest complete dataset can provide a session workspace key', async () => {
+  const key = 'aiotfy-billing-project'
+  const store = new Map([[key, 'previous session']])
+  vi.stubGlobal('sessionStorage', {
+    getItem: (k: string) => store.get(k),
+    setItem: (k: string, v: string) => store.set(k, v),
+    removeItem: (k: string) => store.delete(k),
+  })
+  const directory = { format: 'csv' as const, headers: ['name'], rows: [{ name: 'vendor' }] }
+  const payments = { format: 'csv' as const, headers: ['amount'], rows: [{ amount: '600' }] }
+  const incomplete = bindDataset([directory, undefined])
+  expect(store.has(key)).toBe(false)
+  incomplete()
+  const stale = bindDataset([payments])
+  stale()
+  const clear = bindDataset([directory, payments])
+  const expected = (await datasetId([directory.headers, directory.rows])) + ':' +
+    (await datasetId([payments.headers, payments.rows]))
+  await vi.waitFor(() => expect(getProject()).toBe(expected))
+  expect(store.get(key)).toBe(expected)
+  store.delete(key)
+  expect(getProject()).toBe('')
+  clear()
+  expect(store.has(key)).toBe(false)
 })

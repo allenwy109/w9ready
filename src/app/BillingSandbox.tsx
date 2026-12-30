@@ -74,7 +74,13 @@ export default function BillingAccount({product, origin}: {product:string; origi
       }
     }
     await verify()
-    publish({id: o.id, sku: o.sku, project, verify})
+    publish({
+      id: o.id, sku: o.sku, project, verify,
+      onDatasetChange() {
+        setShow(true)
+        setNotice('Dataset changed. Choose or activate a workspace for full exports.')
+      },
+    })
     setNotice('Workspace active. Return to the workbench.')
     await refresh(token)
   }

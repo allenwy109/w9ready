@@ -1,10 +1,14 @@
-import { useSyncExternalStore } from 'react'
+import { useLayoutEffect, useSyncExternalStore } from 'react'
+import type { Sheet } from './spreadsheet'
+
+const projectKey = 'aiotfy-billing-project'
 
 export type Access = {
   sku: string
   id: string
   project: string | null
   verify: () => Promise<void>
+  onDatasetChange?: () => void
 }
 
 let current: Access | null = null
@@ -19,9 +23,45 @@ export function publish(access: Access | null) {
   listeners.forEach(fn => fn())
 }
 export const getAccess = () => current
-export const getProject = () => project
-export function useAccess() {
-  return useSyncExternalStore(subscribe, getAccess, () => null)
+export function getProject() {
+  return project && sessionStorage.getItem(projectKey) === project ? project : ''
+}
+
+type Source = Sheet & { sample?: boolean }
+
+export function useAccess(files: Record<number, Source>, single: boolean) {
+  const access = useSyncExternalStore(subscribe, getAccess, () => null)
+  const directory = single ? undefined : files[0]
+  const payments = files[single ? 2 : 1]
+  // Mapping edits keep the original headers and rows.
+  useLayoutEffect(() => {
+    return bindDataset(single ? [payments] : [directory, payments])
+  }, [single, directory?.headers, directory?.rows, payments?.headers, payments?.rows])
+  return access && { ...access, verify: () => verifyForExport(access) }
+}
+
+export function bindDataset(sheets: (Source | undefined)[]) {
+  let cancelled = false
+  function clear() {
+    changeProject('')
+    try { sessionStorage.removeItem(projectKey) } catch { /* Storage unavailable */ }
+  }
+  clear()
+  if (sheets.every((sheet): sheet is Source => !!sheet && !sheet.sample)) {
+    // Preserve existing workspace IDs, including directory/payment ordering.
+    Promise.all(sheets.map(sheet => datasetId([sheet.headers, sheet.rows])))
+      .then(ids => {
+        if (cancelled) return
+        const next = ids.join(':')
+        sessionStorage.setItem(projectKey, next)
+        changeProject(next)
+      })
+      .catch(() => { if (!cancelled) clear() })
+  }
+  return () => {
+    cancelled = true
+    clear()
+  }
 }
 
 export async function datasetId(sheets: unknown[]) {
@@ -33,7 +73,9 @@ export async function datasetId(sheets: unknown[]) {
 export function changeProject(next: string) {
   project = next
   if (current?.project && current.project !== next) {
+    const previous = current
     publish(null)
+    previous.onDatasetChange?.()
     return true
   }
   return false
