@@ -1,3 +1,4 @@
+import { analyze, detectMapping } from '../src/lib/rules'
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   businessKey, bindDataset, changeProject, datasetId, getAccess, getProject, publish, verifyForExport,
@@ -273,6 +274,7 @@ test('Single accepts the same TIN filled across repeated Acme payments', async (
     const rows = [a, b].map(TIN => ({ 'Vendor Name': 'Acme', TIN, 'Payment Amount': '700' }))
     return await businessKey([{ format: 'csv', headers, rows }]) + '/' + await datasetId([headers, rows])
   }
+  await expect(file('123456789', '223456789')).rejects.toThrow('Conflicting TINs')
   const first = await file('123456789', '')
   const filled = await file('123456789', '12-3456789')
   slot.open(first)!()
@@ -281,7 +283,7 @@ test('Single accepts the same TIN filled across repeated Acme payments', async (
   slot.check(first)
   slot.open(filled)!()
   slot.check(filled)
-  for (const next of [await file('', ''), await file('223456789', '223456789'), await file('123456789', '223456789')])
+  for (const next of [await file('', ''), await file('223456789', '223456789')])
     expect(() => slot.open(next)).toThrow('Different business')
 })
 
@@ -294,4 +296,73 @@ test.each(['Payer Legal Name', 'Enterprise EIN'])('migrates pre-recognition %s o
   expect(() => slot.open(changed)).toThrow('Different business')
   slot.open(first)!()
   slot.check(first)
+})
+
+test.each(['Not Provided', 'Not supplied', 'Not disclosed'])('ignores placeholder payer %s', async payer => {
+  const slot = singleSlot()
+  const file = (vendor: string, TIN: string) => csvProject({
+    'Payer Name': payer, 'Payer ID': 'N/A', 'Vendor Name': vendor, TIN,
+  })
+  slot.open(await file('A', '123456789'))!()
+  const replacement = await file('B', '223456789')
+  expect(() => slot.open(replacement)).toThrow('Different business')
+})
+
+test('Single rejects multiple subjects and conflicting IDs before activation', async () => {
+  const headers = ['Payer Name', 'Payer EIN', 'Vendor Name', 'TIN']
+  for (const [second, a, b] of [
+    ['Beta','123456789','223456789'], ['Beta','223456789','123456789'],
+    ['Alpha','123456789','223456789'], ['Beta','123456789','123456789'],
+  ]) {
+    const rows = [
+      { 'Payer Name': 'Alpha', 'Payer EIN': a, 'Vendor Name': 'A', TIN: '323456789' },
+      { 'Payer Name': second, 'Payer EIN': b, 'Vendor Name': 'B', TIN: '423456789' },
+    ]
+    await expect(businessKey([{ format: 'csv', headers, rows }])).rejects.toThrow(/payer/)
+  }
+})
+
+test('equivalent tax headers match, but changing the payer or using an internal ID fails', async () => {
+  const slot = singleSlot()
+  const file = (header: string, name = 'Alpha') => csvProject({
+    'Payer Name': name, [header]: '123456789', 'Vendor Name': 'Acme', TIN: '234567890', 'Payment Amount': '700',
+  })
+  slot.open(await file('Payer EIN'))!()
+  const renamed = await file('Payer Tax ID')
+  slot.open(renamed)!()
+  slot.check(renamed)
+  for (const other of [await file('Payer ID'), await file('Payer EIN', 'Beta')])
+    expect(() => slot.open(other)).toThrow('Different business')
+})
+
+test.each([['Recipient', ''], ['Vendor Name', 'N/A']])('confirms a mapped %s TIN fill and pins it', async (name, initial) => {
+  const headers = [name, 'TIN', 'Payment Amount']
+  const mapping = { ...detectMapping(headers), name }
+  const slot = singleSlot()
+  const file = async (TIN: string) => {
+    const rows = [{ [name]: 'Acme', TIN, 'Payment Amount': '700' }]
+    const sheet = { format: 'csv' as const, headers, mapping, rows }
+    if (TIN === '123456789') expect(analyze(sheet)[0].tinStatus).toBe('Valid format')
+    return await businessKey([sheet]) + '/' + await datasetId([headers, rows])
+  }
+  const first = await file(initial)
+  slot.open(first)!()
+  const next = await file('123456789')
+  slot.confirm.mockReturnValueOnce(false)
+  expect(slot.open(next)).toBeNull()
+  slot.open(next)!()
+  slot.check(next)
+  expect(() => slot.open(first)).toThrow('Different business')
+})
+
+test('first fill cannot introduce two different TINs for one vendor', async () => {
+  const sheet = (...values: string[]) => ({
+    format: 'csv' as const, headers: ['Vendor Name', 'TIN', 'Payment Amount'],
+    rows: values.map(TIN => ({ 'Vendor Name': 'Acme', TIN, 'Payment Amount': '700' })),
+  })
+  const slot = singleSlot()
+  slot.open(await businessKey([sheet('', '')]) + '/original')!()
+  const conflict = sheet('123456789', '223456789')
+  expect(analyze(conflict)[0].tinStatus).toBe('Conflicting TINs')
+  await expect(businessKey([conflict])).rejects.toThrow('Conflicting TINs')
 })

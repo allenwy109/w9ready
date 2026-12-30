@@ -148,6 +148,25 @@ const actions: Record<Status, string> = {
   'Below Threshold': 'Monitor further payments.',
 }
 export type Input = Pick<Sheet, 'rows' | 'headers'> & { mapping?: Mapping }
+export function meaningful(value: string) {
+  const compact = value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  return !!compact && !/^(na|none|null|unknown|unspecified|not(applicable|available|provided|supplied|disclosed|known|given|specified|entered|reported|set)|missing|pending|tbd|0+)$/.test(compact)
+}
+
+// Use the same supplier keys and effective mapping as payment analysis.
+export function supplierTins(input: Input) {
+  const { name, tin } = input.mapping ?? detectMapping(input.headers)
+  const vendors = new Map<string, Set<string>>()
+  for (const row of input.rows) {
+    const vendor = normalizeVendorKey(name && row[name] || '')
+    const values = vendors.get(vendor) ?? new Set<string>()
+    const value = tin && row[tin] || ''
+    if (meaningful(value)) values.add(value.replace(/[\s-]/g, ''))
+    vendors.set(vendor, values)
+  }
+  return vendors
+}
+
 export function analyze(
   payments: Input,
   directory?: Input,
@@ -155,6 +174,7 @@ export function analyze(
 ) {
   if (!Number.isSafeInteger(thresholdCents) || thresholdCents <= 0)
     throw Error('Invalid threshold')
+  const tins = supplierTins(directory ?? payments)
   const groups = new Map<
     string,
     {
@@ -190,7 +210,8 @@ export function analyze(
         v.matched = true
         v.email ||= displayText(get('email').trim())
         v.w9 ||= /^(true|yes|y|1|on file|received)$/i.test(get('w9').trim())
-        if (v.maskedTin === 'Missing') v.maskedTin = maskTin(get('tin'))
+        if (tins.get(key)!.size > 1) v.maskedTin = 'Conflicting TINs'
+        else if (v.maskedTin === 'Missing' && meaningful(get('tin'))) v.maskedTin = maskTin(get('tin'))
         v.entity ||= compact(get('entity'))
       }
       if (isPayment) {

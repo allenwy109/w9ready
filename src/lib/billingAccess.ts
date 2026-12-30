@@ -1,4 +1,4 @@
-import { detectMapping, normalizeVendorKey } from './rules'
+import { detectMapping, meaningful, normalizeVendorKey, supplierTins, type Input } from './rules'
 import { useLayoutEffect, useSyncExternalStore } from 'react'
 import type { Sheet } from './spreadsheet'
 
@@ -14,6 +14,8 @@ export type Access = {
 
 let current: Access | null = null
 let project = ''
+let issue: IdentityError | undefined
+class IdentityError extends Error {}
 const listeners = new Set<() => void>()
 function subscribe(fn: () => void) {
   listeners.add(fn)
@@ -25,25 +27,20 @@ export function publish(access: Access | null) {
 }
 export const getAccess = () => current
 export function getProject() {
+  if (issue) throw issue
   return project && sessionStorage.getItem(projectKey) === project ? project : ''
 }
 
-type Source = Sheet & { sample?: boolean }
+type Source = Sheet & Input & { sample?: boolean }
 
 export function useAccess(files: Record<number, Source>, single: boolean) {
   const access = useSyncExternalStore(subscribe, getAccess, () => null)
   const directory = single ? undefined : files[0]
   const payments = files[single ? 2 : 1]
-  // Mapping edits keep the original headers and rows.
   useLayoutEffect(() => {
     return bindDataset(single ? [payments] : [directory, payments])
-  }, [single, directory?.headers, directory?.rows, payments?.headers, payments?.rows])
+  }, [single, directory, payments])
   return access && { ...access, verify: () => verifyForExport(access) }
-}
-
-function meaningful(value: string) {
-  const compact = value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
-  return compact && !/^(na|none|null|unknown|unspecified|notapplicable|notavailable|missing|tbd|0+)$/.test(compact)
 }
 
 export async function businessKey(sheets: Source[]) {
@@ -53,6 +50,13 @@ export async function businessKey(sheets: Source[]) {
   const legacyNames = new Set<string>()
   const previousIds = new Set<string>()
   const previousNames = new Set<string>()
+  const vendors = supplierTins(sheets[0])
+  for (const [vendor, values] of vendors) {
+    if (vendor && values.size > 1) throw new IdentityError('Conflicting TINs for the same supplier.')
+  }
+  const taxIds = new Set<string>()
+  const internalIds = new Map<string, string>()
+  const priorRoles = new Set<string>()
   let hasTaxId = false
   for (const { headers, rows } of sheets) {
     for (const h of headers) {
@@ -74,19 +78,31 @@ export async function businessKey(sheets: Source[]) {
         const taxFormat = /^\d{9}$/.test(id) && !/^(\d)\1{8}$/.test(id)
         if (taxFormat) previousIds.add(id)
         if (!meaningful(id) || /^(\d)\1{8}$/.test(id)) continue
-        ids.add(JSON.stringify([role, id]))
-        if (taxFormat && /(ein|tin|taxid)$/.test(role)) hasTaxId = true
+        priorRoles.add(JSON.stringify([role, id]))
+        if (/(ein|tin|taxid)$/.test(role)) {
+          taxIds.add(id)
+          if (taxFormat) hasTaxId = true
+          ids.add(JSON.stringify([role.replace(/(ein|tin|taxid)$/, 'ein'), id]))
+        } else {
+          if (internalIds.has(role) && internalIds.get(role) !== id)
+            throw new IdentityError('Conflicting payer IDs.')
+          internalIds.set(role, id)
+          ids.add(JSON.stringify([role, id]))
+        }
       }
     }
   }
 
+  // Single permits only one payer tuple, including across both sheets.
+  if (names.size > 1 || taxIds.size > 1) throw new IdentityError('Use one payer per business workspace.')
+
   // Internal numbers constrain a match but need a payer name or directory.
   let directory: Promise<string> | undefined
-  const getDirectory = () => directory ??= directoryKey(sheets)
+  const getDirectory = () => directory ??= directoryKey(sheets, vendors)
   const roles = Array.from(ids).sort()
-  const anchor = hasTaxId ? 'tax' : names.size
+  const anchor = names.size
     ? await datasetId(['payer-name', ...Array.from(names).sort()])
-    : ''
+    : hasTaxId ? 'tax' : ''
   let identity = anchor || await getDirectory()
   if (roles.length) {
     const [digest, vendors, ...pins] = identity.split('.')
@@ -97,7 +113,7 @@ export async function businessKey(sheets: Source[]) {
     }
   }
 
-  // Reconstruct both earlier algorithms for exact-file upgrades only.
+  // Reconstruct earlier algorithms for exact-file upgrades only.
   async function oldKey(numbers: Set<string>, labels: Set<string>) {
     if (numbers.size) return datasetId(['payer', ...Array.from(numbers).sort()])
     if (labels.size) return datasetId(['payer-name', ...Array.from(labels).sort()])
@@ -106,30 +122,25 @@ export async function businessKey(sheets: Source[]) {
   const legacy = new Set(await Promise.all([
     oldKey(legacyIds, legacyNames), oldKey(previousIds, previousNames),
   ]))
+  if (hasTaxId) legacy.add(await datasetId(['business', 'tax', ...Array.from(priorRoles).sort()]))
   legacy.delete(identity.split('.')[0])
   return [identity, ...legacy].join('~')
 }
 
-async function directoryKey(sheets: Source[]) {
-  const directory = sheets[0]
-  const { name, tin } = detectMapping(directory.headers)
-  const vendors = new Map<string, Set<string>>()
-  for (const row of directory.rows) {
-    const vendor = normalizeVendorKey(row[name] || '')
-    if (!name || !vendor) return datasetId(['exact', ...sheets.map(s => [s.headers, s.rows])])
-    const values = vendors.get(vendor) ?? new Set<string>()
-    values.add((row[tin] || '').replace(/[\s-]/g, ''))
-    vendors.set(vendor, values)
-  }
+async function directoryKey(sheets: Source[], vendors: Map<string, Set<string>>) {
+  if (vendors.has('')) return datasetId(['exact', ...sheets.map(s => [s.headers, s.rows])])
   const names = Array.from(vendors.keys()).sort()
-  const keys = names.flatMap(n => Array.from(vendors.get(n)!, t => JSON.stringify([n, t])))
+  const { headers, rows, mapping } = sheets[0]
+  const { name, tin } = mapping ?? detectMapping(headers)
+  const keys = new Set(rows.map(row => JSON.stringify([
+    normalizeVendorKey(row[name]), (row[tin] || '').replace(/[\s-]/g, ''),
+  ])))
   // Preserve the original deterministic workspace digest. Local comparison
   // also needs the directory and each supplier's TIN commitment in name order.
-  const digest = await datasetId(['directory', ...keys.sort()])
+  const digest = await datasetId(['directory', ...Array.from(keys).sort()])
   const directoryKey = await datasetId(['names', ...names])
   const pins = await Promise.all(names.map(n => {
     const values = vendors.get(n)!
-    values.delete('')
     return !values.size ? '' : datasetId([n, ...Array.from(values).sort()])
   }))
   return [digest, directoryKey, ...pins].join('.')
@@ -138,19 +149,29 @@ async function directoryKey(sheets: Source[]) {
 export function bindDataset(sheets: (Source | undefined)[]) {
   let cancelled = false
   function clear() {
+    issue = undefined
     changeProject('')
     try { sessionStorage.removeItem(projectKey) } catch { /* Storage unavailable */ }
   }
   clear()
   if (sheets.every((sheet): sheet is Source => !!sheet && !sheet.sample)) {
-    Promise.all([businessKey(sheets), ...sheets.map(sheet => datasetId([sheet.headers, sheet.rows]))])
+    Promise.all([businessKey(sheets), ...sheets.map(sheet => {
+      const { headers, rows, mapping } = sheet
+      const auto = detectMapping(headers)
+      return datasetId(mapping && (mapping.name !== auto.name || mapping.tin !== auto.tin)
+        ? [headers, rows, mapping.name, mapping.tin] : [headers, rows])
+    })])
       .then(ids => {
         if (cancelled) return
         const next = ids[0] + '/' + ids.slice(1).join(':')
         sessionStorage.setItem(projectKey, next)
         changeProject(next)
       })
-      .catch(() => { if (!cancelled) clear() })
+      .catch(error => {
+        if (cancelled) return
+        clear()
+        if (error instanceof IdentityError) issue = error
+      })
   }
   return () => {
     cancelled = true
