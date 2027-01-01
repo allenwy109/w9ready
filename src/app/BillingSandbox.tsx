@@ -1,4 +1,5 @@
 "use client";
+import { hqEvent } from "./HqControls";
 import { sandboxApi } from "../lib/billingOrigin.mjs";
 import { buyerKey, currentReceipt, pollLiveReturn } from "../lib/liveCheckout";
 import { useBillingPanel } from "./useBillingPanel";
@@ -135,6 +136,7 @@ export default function BillingAccount({product, origin}: {product:string; origi
     try{await action()}catch(e){setNotice(e instanceof Error?e.message:"Please try again.")}finally{setBusy(false)}
   }
   async function checkout(pilot:string){
+    if (!sandbox) hqEvent("checkout_click");
     if (!token) throw Error('Verify your email before checkout.')
     const key = sandbox ? "billing:test:"+product+":"+pilot : await buyerKey(product, pilot, email);
     let info=JSON.parse(sessionStorage.getItem(key)||"null");
@@ -151,6 +153,7 @@ export default function BillingAccount({product, origin}: {product:string; origi
     if(data.id!==info.id||url.origin!=="https://checkout.stripe.com")throw Error("Invalid checkout.");
     if (sandbox) sessionStorage.setItem(lastCheckout, pilot)
     else sessionStorage.setItem(currentReceipt(product), key);
+    if (!sandbox) hqEvent("checkout_open");
     location.assign(url.href);
   }
   async function refresh(key:string){

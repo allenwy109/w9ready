@@ -23,9 +23,9 @@ export default function Page() {
       <p>
         Original cells, including tax IDs, are held in tab memory for column
         mapping. W9Ready never collects, logs, or uploads user files, vendor
-        lists, TINs, or form contents.
+        lists, TINs, or workbench form contents.
       </p>
-      <h2>Sandbox purchases</h2>
+      <h2>Purchases</h2>
       <p>
         For a Single Business purchase, your browser keeps hashes of the
         business and dataset until you clear site data. Billing receives a
@@ -35,7 +35,7 @@ export default function Page() {
       </p>
       <h2>Site analytics</h2>
       <p>
-        W9Ready uses only cookieless Cloudflare edge performance and aggregate
+        W9Ready uses cookieless Cloudflare edge performance and aggregate
         pageview analytics. The host serves site files and may log ordinary page
         requests.
       </p>
@@ -60,6 +60,10 @@ export default function Page() {
       <p>
         <small>Not tax or legal advice.</small>
       </p>
+      <section>
+        <h2>Optional HQ analytics</h2>
+        <p>Your browser saves your choice in localStorage. If you opt in, Aiotfy HQ receives usage events at events.aiotfy.com/v1/events with a random visitor ID valid for up to 30 days in localStorage, a session ID, channel and campaign code. Optional feedback sends only the product, a submission ID, topic, rating and reason to events.aiotfy.com/v1/feedback. Neither request includes filenames or file contents. To withdraw, select HQ analytics · change and then No thanks. Do Not Track and Global Privacy Control block both requests.</p>
+      </section>
     </article>
   )
 }

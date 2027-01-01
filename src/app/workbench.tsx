@@ -1,4 +1,5 @@
 'use client'
+import {hqEvent} from "../app/HqControls";
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { liveApi, sandboxApi } from '../lib/billingOrigin.mjs'
 import {useAccess} from "../app/BillingAccount";
@@ -80,7 +81,7 @@ function download(name: string, csv: string) {
     new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }),
   )
   a.download = name + '.csv'
-  a.click()
+  hqEvent('result'); a.click(); hqEvent('export')
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
 function Drop({
@@ -158,21 +159,27 @@ export default function Workbench() {
   const generation = useRef(0)
   const pending = useRef([0, 0, 0])
   const indices = single ? [2] : [0, 1]
+  const [review, setReview] = useState('all')
+  function resetFilters() {
+    select('')
+    search('')
+    setReview('all')
+  }
   function clear() {
     generation.current++
     setFiles({})
     warn('')
-    select('')
-    search('')
+    resetFilters()
     preview(undefined)
   }
-  async function sample() {
+  async function sample() { hqEvent('sample');
     clear()
     setSingle(false)
     setPreset('600')
     const token = generation.current
     const { parseSpreadsheetFile: parse } = await import('../lib/spreadsheet')
-    if (token === generation.current)
+    if (token === generation.current) {
+      resetFilters()
       setFiles({
         0: {
           ...sourceOf(parse('vendors.csv', directoryCsv), 'Sample vendors.csv'),
@@ -186,21 +193,23 @@ export default function Workbench() {
           sample: true,
         },
       })
+    }
   }
   async function load(i: number, file: File) {
     const token = generation.current,
       request = ++pending.current[i]
     warn('')
-    select('')
-    search('')
     try {
       const { parseSpreadsheetFile } = await import('../lib/spreadsheet')
       const source = sourceOf(
         parseSpreadsheetFile(file.name, await file.arrayBuffer()),
         file.name,
       )
-      if (token === generation.current && request === pending.current[i])
+      if (token === generation.current && request === pending.current[i]) {
+        resetFilters()
+        hqEvent('import')
         setFiles((prev) => ({ ...(prev[0]?.sample ? {} : prev), [i]: source }))
+      }
     } catch {
       if (token === generation.current && request === pending.current[i])
         warn(
@@ -268,6 +277,7 @@ export default function Workbench() {
   }, [files, single, custom, preset])
   const rows = results.filter(
     (v) =>
+      (review==='all'||(review==='duplicate'&&v.duplicateWarning)||(review==='missing'&&v.missingItems.length>0)||(review==='follow'&&followUp(v))) &&
       (!filter || v.status === filter) &&
       [v.name, v.email, v.normalizedKey].some((s) =>
         s.toLowerCase().includes(query.trim().toLowerCase()),
@@ -275,7 +285,7 @@ export default function Workbench() {
   )
   const { status, mail } = exportPlan(rows,FREE_EXPORT_LIMIT,!!access)
   const [confirmation, setConfirmation] = useState('')
-  useEffect(() => setConfirmation(''), [results, query, filter])
+  useEffect(() => setConfirmation(''), [results, query, filter, review])
   function downloadCsv(kind: 'status' | 'mail') {
     const report = kind === 'status'
     const { included, total, omitted } = report ? status : mail
@@ -444,6 +454,10 @@ export default function Workbench() {
       <section className="panel results">
         <div className="bar">
           <h2>Vendor results</h2>
+          <label>Review <select value={review} onChange={e=>setReview(e.target.value)}>
+            <option value="all">All records</option><option value="duplicate">Possible duplicates</option>
+            <option value="missing">Missing fields</option><option value="follow">Follow-up needed</option>
+          </select></label>
           {filter && (
             <button onClick={() => select('')}>
               {filter}
