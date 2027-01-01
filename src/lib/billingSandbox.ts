@@ -1,6 +1,7 @@
+import { billingOrigin, sandboxApi } from "./billingOrigin.mjs";
 import { workspaceId } from "./workspaceId";
 export function isBillingOrigin(api: string | undefined): api is string {
-  return api === 'https://billing-sandbox.aiotfy.com'
+  return !!billingOrigin(api)
 }
 
 export function hubClient(api: string, product: string, reset: () => void) {
@@ -24,7 +25,7 @@ export function hubClient(api: string, product: string, reset: () => void) {
       'Unable to complete this request. Please try again later.'
     )
     const value = await r.json()
-    if (started !== session || value.sandbox !== true) throw Error('Invalid billing response.')
+    if (started !== session || value.sandbox !== (api === sandboxApi)) throw Error('Invalid billing response.')
     return value
   }
 }

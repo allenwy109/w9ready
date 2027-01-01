@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useMemo, useState, useRef } from 'react'
+import { liveApi, sandboxApi } from '../lib/billingOrigin.mjs'
 import {useAccess} from "../app/BillingAccount";
 import {
   ArrowDownToLine,
@@ -288,7 +289,7 @@ export default function Workbench() {
   const loaded = Object.keys(files).length > 0
   return (
     <>
-      {process.env.NEXT_PUBLIC_BILLING_SANDBOX && access && <div role="status" style={{padding:12,background:"#e8f7ee",color:"#153e29"}}>Sandbox · {access.sku} active · all filtered rows · {access.sku==="accountant"?"multiple clients":"one business"}</div>}
+      {access && <div role="status" style={{padding:12,background:"#e8f7ee",color:"#153e29"}}>{process.env.NEXT_PUBLIC_BILLING_ORIGIN === sandboxApi && 'Sandbox · '}{access.sku} active · all filtered rows · {access.sku==="accountant"?"multiple clients":"one business"}</div>}
       <section className="panel import">
         <div className="bar">
           <h2>
@@ -573,7 +574,9 @@ export default function Workbench() {
           </small>
           {status.omitted > 0 && (
             <p>
-              <a href="/pricing/">Compare export limits and planned season passes</a>.
+              <a href="/pricing/">{process.env.NEXT_PUBLIC_BILLING_ORIGIN === liveApi
+                ? 'Compare export limits and season passes'
+                : 'Compare export limits and planned season passes'}</a>.
             </p>
           )}
         </div>

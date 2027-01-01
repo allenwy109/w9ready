@@ -1,9 +1,12 @@
 "use client";
-import {useEffect, useMemo, useRef, useState} from "react";
+import { sandboxApi } from "../lib/billingOrigin.mjs";
+import { buyerKey, currentReceipt, pollLiveReturn } from "../lib/liveCheckout";
+import { useBillingPanel } from "./useBillingPanel";
+import {useEffect, useMemo, useState} from "react";
 import {getAccess, getProject, publish} from "../lib/billingAccess";
 import {businessWorkspace, checkWorkspace, hubClient, isBillingOrigin, pollOrder, prepareWorkspace, takeBillingReturn} from "../lib/billingSandbox";
 
-const plans: [string,number,string,number][]=[["single",1900,"Single Business · full CSV exports",1],["accountant",3900,"Accountant · multi-client CSV exports",0]];
+const plans: [string,number,string,number][]=[["single",1900,"Single Business Season Pass · 1 workspace",1],["accountant",3900,"Accountant Multi-Client Pass · unlimited workspaces",0]];
 type Order = { workspace_ids:string[];
   id: string; sku: string; status: string; active: boolean; manageable: boolean;
   amount_minor: number; currency: string; created_at: string; paid_until: string | null;
@@ -11,7 +14,8 @@ type Order = { workspace_ids:string[];
 };
 
 export default function BillingAccount({product, origin}: {product:string; origin:string}) {
-  const api=process.env.NEXT_PUBLIC_BILLING_SANDBOX;
+  const api=process.env.NEXT_PUBLIC_BILLING_ORIGIN;
+  const sandbox = api === sandboxApi;
   const [show,setShow]=useState(false);
   const [email,setEmail]=useState("");
   const [code,setCode]=useState("");
@@ -22,7 +26,7 @@ export default function BillingAccount({product, origin}: {product:string; origi
   const [busy,setBusy]=useState(false);
   const [host,setHost]=useState(false);
 
-  const returning = useRef(false)
+  const panel = useBillingPanel(host, show, notice, setShow, setNotice)
   const lastCheckout = 'billing:test:' + product + ':last'
   const call = useMemo(() => hubClient(api || '', product, () => {
     reset()
@@ -33,11 +37,18 @@ export default function BillingAccount({product, origin}: {product:string; origi
   useEffect(() => {
     if (location.origin !== origin || !isBillingOrigin(api)) return
     setHost(true)
-    if (new URLSearchParams(location.search).has('billing')) setShow(true)
-    if (takeBillingReturn(new URL(location.href), history)) returning.current = true
-    if (!returning.current) return
     let stopped = false
-    async function resume() {
+    // Strict Mode replays mount effects. Only the surviving effect consumes the return.
+    const timer = setTimeout(() => {
+      if (!takeBillingReturn(new URL(location.href), history)) return
+      setShow(true)
+      if (sandbox) {
+        resumeSandbox().catch(e => { if (!stopped) setNotice(e.message) })
+      } else {
+        void run(() => pollLiveReturn(product, info => call('order-status', info), () => stopped, setNotice))
+      }
+    }, 0)
+    async function resumeSandbox() {
       const last = sessionStorage.getItem(lastCheckout)
       for (const [sku] of plans) {
         if (last && sku !== last) continue
@@ -51,9 +62,8 @@ export default function BillingAccount({product, origin}: {product:string; origi
         if (!finishCheckout(key, state)) setNotice('Payment still pending. Check again from purchases.')
       }
     }
-    resume().catch(e => { if (!stopped) setNotice(e.message) })
-    return () => { stopped = true }
-  }, [api, origin, product, call, lastCheckout])
+    return () => { stopped = true; clearTimeout(timer) }
+  }, [api, origin, product, call, lastCheckout, sandbox])
 
   async function openOrder(o: Order, existing?: string) {
     const plan = plans.find(([sku]) => sku === o.sku)
@@ -126,7 +136,7 @@ export default function BillingAccount({product, origin}: {product:string; origi
   }
   async function checkout(pilot:string){
     if (!token) throw Error('Verify your email before checkout.')
-    const key="billing:test:"+product+":"+pilot;
+    const key = sandbox ? "billing:test:"+product+":"+pilot : await buyerKey(product, pilot, email);
     let info=JSON.parse(sessionStorage.getItem(key)||"null");
     if(!info){
       const bytes=crypto.getRandomValues(new Uint8Array(32));
@@ -136,10 +146,11 @@ export default function BillingAccount({product, origin}: {product:string; origi
       const state=await call("order-status",info).catch(e=>{if(e.message!=="Unknown order")throw e;return {status:"pending"}});
       if (finishCheckout(key, state.status)) return
     }
-    const data=await call("checkout",{...info,token});
+    const data=await call("checkout", sandbox ? { ...info, token } : { ...info, token, email });
     const url=new URL(data.url);
     if(data.id!==info.id||url.origin!=="https://checkout.stripe.com")throw Error("Invalid checkout.");
-    sessionStorage.setItem(lastCheckout, pilot)
+    if (sandbox) sessionStorage.setItem(lastCheckout, pilot)
+    else sessionStorage.setItem(currentReceipt(product), key);
     location.assign(url.href);
   }
   async function refresh(key:string){
@@ -151,14 +162,14 @@ export default function BillingAccount({product, origin}: {product:string; origi
   function reset(){
     publish(null);setOrders([]);setToken("");setSent(false);setCode("");setEmail("");setNotice("");
   }
-  return <aside id="billing-account" aria-label="Sandbox billing" style={{margin:"20px auto",maxWidth:600,padding:16,color:"#172330",background:"white",border:"1px solid #bbc6d2",borderRadius:12}}>
-    <button type="button" aria-expanded={show} onClick={()=>setShow(!show)}>Purchases &amp; subscriptions · Sandbox</button>
+  return <aside ref={panel} tabIndex={-1} id="billing-account" aria-label={sandbox ? "Sandbox billing" : "Billing"} style={{margin:"20px auto",maxWidth:600,padding:16,color:"#172330",background:"white",border:"1px solid #bbc6d2",borderRadius:12}}>
+    <button type="button" aria-expanded={show} onClick={()=>setShow(!show)}>Purchases &amp; subscriptions{sandbox && " · Sandbox"}</button>
     {show&&<div style={{display:"grid",gap:12,paddingTop:12}}>
       {token&&plans.map(([sku,cents,label])=><button key={sku} type="button" disabled={busy} onClick={()=>run(()=>checkout(sku))}>
-        Test {label} · US${(cents/100).toFixed(2)} + applicable tax · One-time payment · 12 months of access
+        {sandbox && "Test "}{label} · US${(cents/100).toFixed(2)} + applicable tax · One-time payment · 12 months of access
       </button>)}
       {!token?<form style={{display:"grid",gap:8}} onSubmit={e=>{e.preventDefault();void run(async()=>{
-        if(!sent){await call("account/request",{email});setSent(true);setNotice("Check your test mailbox. Codes expire in 10 minutes.");return}
+        if(!sent){await call("account/request",{email});setSent(true);setNotice(sandbox ? "Check your test mailbox. Codes expire in 10 minutes." : "Check your email. Codes expire in 10 minutes.");return}
         const data=await call("account/verify",{email,code});setCode("");setToken(data.token);await refresh(data.token);
       })}}>
         <p>Verify your email to check out or restore purchases.</p>
@@ -190,7 +201,7 @@ export default function BillingAccount({product, origin}: {product:string; origi
         </div>)}
         <button type="button" disabled={busy} onClick={()=>run(async()=>{try{await call("account/logout",{token})}finally{reset()}})}>Sign out</button>
       </>}
-      <span role="status">{busy?"Working…":notice}</span>
+      <span role="status">{busy && (sandbox || !notice) ? "Working…" : notice}</span>
     </div>}
   </aside>;
 }

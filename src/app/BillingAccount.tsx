@@ -3,11 +3,11 @@
 import { lazy, Suspense } from 'react'
 import { useAccess as useSandboxAccess } from '../lib/billingAccess'
 
-export const useAccess = process.env.NEXT_PUBLIC_BILLING_SANDBOX
+export const useAccess = process.env.NEXT_PUBLIC_BILLING_ORIGIN
   ? useSandboxAccess
   : () => null
 
-const Sandbox = process.env.NEXT_PUBLIC_BILLING_SANDBOX
+const Sandbox = process.env.NEXT_PUBLIC_BILLING_ORIGIN
   ? lazy(() => import('./BillingSandbox'))
   : null
 
